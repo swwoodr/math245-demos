@@ -6,6 +6,11 @@ HTML with libraries loaded from a CDN.
 
 Pushing to `main` deploys automatically through Vercel's GitHub integration.
 
+**Adding applets?** Read [`CLAUDE.md`](CLAUDE.md) — the full contributor guide (conventions, course map,
+testing, workflow). Claude Code loads it automatically. Start from
+[`templates/applet-template.html`](templates/applet-template.html) and check your work with
+[`tools/qa-harness.js`](tools/qa-harness.js).
+
 ## Layout
 
 ```
@@ -14,6 +19,8 @@ public/
   style.css         shared styles for every demo page
   <demo-name>/
     index.html      one self-contained demo
+templates/          starter applet to copy
+tools/              QA stress-test harness
 vercel.json         serves public/ as-is (no build, no install)
 ```
 
@@ -28,8 +35,8 @@ Then open <http://localhost:4245>. Pages must be served over HTTP (not opened as
 
 ## Adding a demo
 
-1. **Create `public/<demo-name>/index.html`.** Copying an existing demo (e.g.
-   `cooling/`) is the fastest start. Keep these conventions:
+1. **Create `public/<demo-name>/index.html`** by copying
+   `templates/applet-template.html`. Keep these conventions:
    - `<link rel="stylesheet" href="../style.css">`
    - KaTeX **0.16.11** (CSS, `katex.min.js` and `auto-render.min.js`, both `defer`)
      and Plotly **2.35.2** — the same versions every other demo uses.
@@ -62,6 +69,7 @@ Then open <http://localhost:4245>. Pages must be served over HTTP (not opened as
    `ic-indigo`, `ic-purple`, `ic-rose`, `ic-orange`, `ic-amber`.
    The "N Apps" count in the header updates itself from the number of cards.
 
-3. **Check it locally**, then commit and push to `main`.
+3. **Check it locally** with `tools/qa-harness.js` and by verifying the math, then open a pull
+   request (see `CLAUDE.md`).
 
 Avoid semester- or year-specific text so the site doesn't need updating each term.

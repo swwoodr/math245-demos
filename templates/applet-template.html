@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<!--
+  APPLET TEMPLATE — copy to public/<slug>/index.html, then replace everything marked TODO.
+  It is a complete, working applet for y' = a·y + b so every convention can be seen in action:
+  presets, sliders, live KaTeX, an RK4 solve checked against the closed form, a Plotly plot,
+  metric tiles, an explanation expander, and debounced rebuilding. See CLAUDE.md for the rules.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Linear First-Order ODE</title><!-- TODO: same text as the <h1> -->
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    /* Page-specific styles only; shared styles live in ../style.css */
+    #preset-desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Linear First-Order ODE</h1><!-- TODO -->
+  <p class="demo-eq">$y' = a\,y + b, \qquad y(0) = y_0$</p><!-- TODO: the governing equation -->
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+
+      <div class="ctrl-section">Preset</div>
+      <div class="ctrl-row">
+        <!-- Plain text only inside <option>: KaTeX never renders here, so write e^(2t), not e^{2t} -->
+        <select id="preset-sel" onchange="loadPreset()">
+          <option value="decay">Decay to an equilibrium</option>
+          <option value="growth">Growth away from equilibrium</option>
+          <option value="custom">Custom</option>
+        </select>
+        <div id="preset-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Parameters</div>
+      <div class="ctrl-row">
+        <div class="ctrl-label">Rate a <span class="ctrl-val" id="a-v">−0.50</span></div>
+        <input type="range" id="a-s" min="-2" max="1" step="0.05" value="-0.5" oninput="onParam()">
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label">Forcing b <span class="ctrl-val" id="b-v">2.00</span></div>
+        <input type="range" id="b-s" min="-3" max="3" step="0.1" value="2" oninput="onParam()">
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label">Initial value y₀ <span class="ctrl-val" id="y0-v">0.00</span></div>
+        <input type="range" id="y0-s" min="-5" max="5" step="0.1" value="0" oninput="onParam()">
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label">Time span T <span class="ctrl-val" id="T-v">10</span></div>
+        <input type="range" id="T-s" min="2" max="30" step="1" value="10" oninput="onParam()">
+      </div>
+
+      <div class="ctrl-section">Display</div>
+      <div class="ctrl-row">
+        <label class="radio-option"><input type="checkbox" id="show-eq" checked onchange="build()"> Show equilibrium y = −b/a</label>
+      </div>
+    </div>
+
+    <!-- ── Plot panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box"><div id="y-plot" style="height:340px;"></div></div>
+
+      <div class="metrics-row cols-4">
+        <div class="metric"><div class="metric-label">Equilibrium −b/a</div><div class="metric-value" id="m-eq">—</div></div>
+        <div class="metric"><div class="metric-label">Stability</div><div class="metric-value plain" id="m-stab" style="font-size:1rem;">—</div></div>
+        <div class="metric"><div class="metric-label">y(T)</div><div class="metric-value" id="m-yT">—</div></div>
+        <div class="metric"><div class="metric-label">RK4 vs exact</div><div class="metric-value plain" id="m-err">—</div></div>
+      </div>
+
+      <div class="plot-box info-box">
+        <div id="formula"></div>
+      </div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 How it's solved</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            The integrating factor $e^{-at}$ turns $y' - a\,y = b$ into $\big(e^{-at}y\big)' = b\,e^{-at}$, so for $a \neq 0$
+          </p>
+          <p>$$y(t) = \Big(y_0 + \frac{b}{a}\Big)e^{at} - \frac{b}{a}.$$</p>
+          <p>
+            Every solution approaches the equilibrium $-b/a$ when $a < 0$ and moves away from it when $a > 0$.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Shared Plotly look (copy as-is) ───────────────────────────────────────────
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const KX = {throwOnError:false};
+
+// ── TODO: presets (each sets every slider, plus a one-sentence description) ──
+const PRESETS = {
+  decay:  {a:-0.5, b:2,  y0:0, T:10, desc:'a < 0: every solution settles onto the equilibrium y = −b/a = 4.'},
+  growth: {a:0.3,  b:-1, y0:4, T:10, desc:'a > 0: solutions move away from the equilibrium y = −b/a ≈ 3.33.'},
+  custom: {a:null, desc:'Set the parameters with the sliders.'},
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function g(id) { return parseFloat(document.getElementById(id).value); }
+function setVal(id, v) { document.getElementById(id).value = v; }
+// Numbers for formulas: drop float noise (0.48999999 → 0.49) and −0
+const num = x => { const v = parseFloat((+x).toFixed(4)); return String(Object.is(v, -0) ? 0 : v); };
+// Signed sum from [coefficient, body] pairs, written like a textbook:
+//   joinTerms([[-1,'e^{t}'], [1,'']])  → "-e^{t} + 1"      (unit coefficients dropped)
+//   joinTerms([[0,'e^{t}'], [4,'']])   → "4"                (zero terms dropped)
+//   joinTerms([[2,'y'], [-3,'']])      → "2\,y - 3"        (no "+ -3")
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => +num(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = +num(c), mag = String(Math.abs(v));
+    const coef = body ? (mag === '1' ? '' : mag + '\\,') : mag;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + coef + body;
+  }).join('');
+}
+// e^{kt} the way a textbook writes it: e^{t}, e^{-t}, e^{2.5t}; '' when k = 0
+const expT = k => { const v = +num(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : v}t}`; };
+
+// Classic RK4 for a scalar ODE y' = f(t, y); returns sample arrays
+function rk4(f, y0, T, n) {
+  const h = T/n, ts = [0], ys = [y0];
+  let t = 0, y = y0;
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, y), k2 = f(t + h/2, y + h/2*k1), k3 = f(t + h/2, y + h/2*k2), k4 = f(t + h, y + h*k3);
+    y += h/6*(k1 + 2*k2 + 2*k3 + k4); t += h;
+    ts.push(t); ys.push(y);
+  }
+  return {ts, ys};
+}
+
+// ── Presets ───────────────────────────────────────────────────────────────────
+function loadPreset() {
+  const P = PRESETS[document.getElementById('preset-sel').value];
+  document.getElementById('preset-desc').textContent = P.desc;
+  if (P.a !== null) { setVal('a-s', P.a); setVal('b-s', P.b); setVal('y0-s', P.y0); setVal('T-s', P.T); }
+  build();
+}
+function onParam() {                       // any manual change switches the preset menu to Custom
+  document.getElementById('preset-sel').value = 'custom';
+  document.getElementById('preset-desc').textContent = PRESETS.custom.desc;
+  schedule();
+}
+
+// ── Main build: read controls → compute → plot → metrics → formulas ───────────
+function build() {
+  const a = g('a-s'), b = g('b-s'), y0 = g('y0-s'), T = g('T-s');
+  document.getElementById('a-v').textContent  = a.toFixed(2);
+  document.getElementById('b-v').textContent  = b.toFixed(2);
+  document.getElementById('y0-v').textContent = y0.toFixed(2);
+  document.getElementById('T-v').textContent  = T.toFixed(0);
+
+  const exact = t => Math.abs(a) < 1e-12 ? y0 + b*t : (y0 + b/a)*Math.exp(a*t) - b/a;
+  const {ts, ys} = rk4((t, y) => a*y + b, y0, T, 1000);
+  const err = Math.max(...ts.map((t, i) => Math.abs(ys[i] - exact(t))));
+
+  // Plotly: never hand it Infinity/NaN — map them to null so the point is skipped
+  const clean = arr => arr.map(v => isFinite(v) ? v : null);
+  const traces = [{x:ts, y:clean(ys), mode:'lines', name:'y(t)', line:{color:'#4d9fff', width:2.5}}];
+  const hasEq = Math.abs(a) > 1e-12;
+  if (hasEq && document.getElementById('show-eq').checked)
+    traces.push({x:[0, T], y:[-b/a, -b/a], mode:'lines', name:`Equilibrium y = ${num(-b/a)}`,
+                 line:{color:'#f0a500', width:1.5, dash:'dash'}, hoverinfo:'skip'});
+  Plotly.react('y-plot', traces, {
+    ...BASE, showlegend:true, legend:LEGEND,
+    title:{text:'Solution y(t)', font:{size:13}},            // Plotly titles: plain text/Unicode only
+    xaxis:{title:'t', range:[0, T], ...AX}, yaxis:{title:'y', ...AX},
+  }, CFG);
+
+  // Metrics
+  document.getElementById('m-eq').textContent = hasEq ? num(-b/a) : 'none (a = 0)';
+  const stab = document.getElementById('m-stab');
+  stab.textContent = !hasEq ? '—' : a < 0 ? 'Stable' : 'Unstable';
+  stab.style.color = !hasEq ? '' : a < 0 ? 'var(--success)' : '#f46f7b';
+  document.getElementById('m-yT').textContent = isFinite(ys.at(-1)) ? ys.at(-1).toFixed(3) : '—';
+  document.getElementById('m-err').textContent = err.toExponential(1);
+
+  // Formulas built at runtime: render with katex.renderToString (or renderMathInElement WITH delimiters)
+  const tex = hasEq
+    ? `y' = ${joinTerms([[a, 'y'], [b, '']])},\\quad y(t) = ${joinTerms([[y0 + b/a, expT(a)], [-b/a, '']])}`
+    : `y' = ${num(b)},\\quad y(t) = ${joinTerms([[y0, ''], [b, 't']])}`;
+  document.getElementById('formula').innerHTML = katex.renderToString(tex, {...KX, displayMode:true});
+}
+
+// ── Expander, debounce, init (copy as-is) ─────────────────────────────────────
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrow = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrow.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+let _t;
+function schedule() { clearTimeout(_t); _t = setTimeout(build, 60); }
+window.addEventListener('load', loadPreset);   // not an inline build(): KaTeX loads with defer
+</script>
+</body>
+</html>
