@@ -34,7 +34,7 @@ applets exactly in structure, look, and quality bar.
 public/
   index.html               landing page: card grid in sections (edit only to add your card)
   style.css                shared design system for every page
-  <slug>/index.html        one applet each (31 exist)
+  <slug>/index.html        one applet each (32 exist)
 templates/
   applet-template.html     working starter applet — copy this
 tools/
@@ -173,6 +173,26 @@ Conventions inside that skeleton:
   intervals, empty tanks, thrust below weight, Simpson's rule with n < 2.
 - Physical units: label sliders and metrics with units, and keep them dimensionally consistent.
 
+## Practice applets (problem generators)
+
+Besides demos, the site has practice applets: the student picks the properties of a problem, gets a
+problem with clean numbers, and reveals a worked solution one step at a time. `practice-systems`
+(eigenvalue method for x′ = Ax) is the model; copy its structure for new problem types.
+
+- **Build each problem backward from its answer** so the numbers are clean: choose the roots,
+  eigenvalues, or constants first, then construct the problem (e.g. A = PDP⁻¹ with integer P and
+  det P = ±1; choose integer c₁, c₂ and set x(0) from them). Never generate a random problem and solve it.
+- **Seeded problems:** a seeded RNG (`mulberry32` + `hashStr` in `practice-systems`) makes the problem
+  number plus options in the URL (`?type=…&level=…&ic=…&p=4817`) always reproduce the same problem, so it
+  can go on a slide or be sent to an instructor.
+- **Step-by-step reveal** ("Show next step" / "Show all steps" / "Hide solution"), using the course's
+  method and notation, with notes on answers that can legitimately differ (eigenvector multiples, etc.).
+- **Verify every generated problem:** the page checks its displayed solution against RK4, and before
+  merging, run a script over thousands of seeds for every option (exact algebraic checks plus the
+  numerical check) and a scan of the rendered TeX for formatting slips.
+- Keep plots hidden until the last step so they don't give the answer away. The QA harness will
+  then report "no Plotly plots rendered" on initial load; that one flag is expected for practice applets.
+
 ## Landing page (`public/index.html`)
 
 Sections, in page order (add your card to the right one):
@@ -186,7 +206,10 @@ Sections, in page order (add your card to the right one):
 | Block IV | Laplace transforms | Laplace |
 | Advanced Topics | beyond the core syllabus | names the specific topic: Stability, Epidemiology, Chaos, Fourier Analysis, Poles & Stability, Nonlinear Oscillators |
 
-Order cards within a block by syllabus lesson. Card markup (copy an existing card and change it):
+Order cards within a block by syllabus lesson. **Practice applets** (problem generators, slug
+`practice-<topic>`) go in the block their lesson belongs to, right after the demo for the same lesson,
+with the tag `Practice` and the emerald icon (`ic-emerald`, `#4ade80`). There is no separate Practice
+section. Card markup (copy an existing card and change it):
 
 ```html
         <a class="app-card" href="/my-slug/" style="--accent:#4d9fff">
@@ -230,7 +253,7 @@ Textbook: Edwards, Penney & Calvis, *Differential Equations with Boundary Value 
 | **Block III** | **Linear and nonlinear systems** | |
 | 25 | First-order systems; converting higher-order ODEs; `ode45` for systems (§4.1, §4.3) | — **open** |
 | 26 | Matrix form x′ = Ax + f(t), fundamental sets, Wronskian for systems (§5.1) | partly `linear-systems` — **open** |
-| 27–28 | Eigenvalue method; phase-portrait gallery; complex eigenvalues (§5.2–5.3) | `linear-systems`, `eigenvectors` |
+| 27–28 | Eigenvalue method; phase-portrait gallery; complex eigenvalues (§5.2–5.3) | `linear-systems`, `eigenvectors`, `practice-systems` (practice) |
 | 29 | Matrix exponential e^{At} (§5.6) | panel in `linear-systems` |
 | 30 | Nonhomogeneous systems, variation of parameters (§5.7) | — **open** |
 | 31 | Stability and the phase plane (§6.1) | `linear-systems`, `trdet` |
