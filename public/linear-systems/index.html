@@ -44,7 +44,6 @@
           <option value="spiralsink">Spiral sink</option>
           <option value="spiralsource">Spiral source</option>
           <option value="center">Center (x″ + 4x = 0)</option>
-          <option value="degenerate">Degenerate node (one eigenvector)</option>
           <option value="star">Star node (A = λI)</option>
           <option value="zero">Zero eigenvalue (line of equilibria)</option>
           <option value="custom">Custom</option>
@@ -154,10 +153,6 @@
             $e^{\alpha t}$ decides whether the orbit spirals in ($\alpha < 0$), out ($\alpha > 0$), or closes into an ellipse ($\alpha = 0$).
           </p>
           <p>
-            <strong>Repeated eigenvalue with one eigenvector:</strong> the second solution is
-            $e^{\lambda t}(t\,\mathbf{v} + \mathbf{w})$, where $\mathbf{w}$ solves $(A - \lambda I)\mathbf{w} = \mathbf{v}$.
-          </p>
-          <p>
             Related demos: <a href="/eigenvectors/" style="color:var(--blue-bright);">Eigenvectors &amp; Eigenvalues</a>
             (the geometry of $A\mathbf{v} = \lambda\mathbf{v}$) and the
             <a href="/trdet/" style="color:var(--blue-bright);">Trace-Det Plane</a> (classifying every $A$ by $T$ and $D$).
@@ -186,7 +181,6 @@ const PRESETS = {
   spiralsink:   {A:[-0.5,-2,2,-0.5], desc:'λ = −0.5 ± 2i: rotation from β = 2, decay from α = −0.5.'},
   spiralsource: {A:[0.5,-2,2,0.5],   desc:'λ = 0.5 ± 2i: rotation with growth — orbits spiral outward.'},
   center:       {A:[0,1,-4,0],       desc:'x″ + 4x = 0 written as a system (x₁ = x, x₂ = x′). λ = ±2i gives closed elliptical orbits.'},
-  degenerate:   {A:[-1,1,0,-1],      desc:'Repeated λ = −1 with only one eigenvector; the second solution needs a t·e^(λt) term.'},
   star:         {A:[-1,0,0,-1],      desc:'A = −I: every direction is an eigenvector, so every trajectory is a straight line into 0.'},
   zero:         {A:[-1,1,1,-1],      desc:'λ = 0 and −2: every point on the λ = 0 eigenvector line is an equilibrium.'},
   custom:       {A:null,             desc:'Drag the entries of A.'},
@@ -261,7 +255,7 @@ function classify(E, c) {
   };
   const turn = c > 0 ? 'counterclockwise' : 'clockwise';
   if (D < -tol) set('Saddle point', 'Unstable');
-  else if (Math.abs(D) <= tol) set(Math.abs(T) <= tol ? 'Degenerate (λ = 0 twice)' : 'Line of equilibria',
+  else if (Math.abs(D) <= tol) set(Math.abs(T) <= tol ? 'λ = 0 twice' : 'Line of equilibria',
                                    T < -tol ? 'Stable, not asymptotically' : 'Unstable');
   else if (E.type === 'complex') {
     if (Math.abs(T) <= tol) set(`Center (${turn})`, 'Stable, not asymptotically');
@@ -269,7 +263,7 @@ function classify(E, c) {
   }
   else if (E.type === 'real') set(T < 0 ? 'Nodal sink' : 'Nodal source', T < 0 ? 'Asymptotically stable' : 'Unstable');
   else if (E.type === 'scalar') set(T < 0 ? 'Star sink' : 'Star source', T < 0 ? 'Asymptotically stable' : 'Unstable');
-  else set(T < 0 ? 'Degenerate sink' : 'Degenerate source', T < 0 ? 'Asymptotically stable' : 'Unstable');
+  else set(T < 0 ? 'Nodal sink (repeated λ)' : 'Nodal source (repeated λ)', T < 0 ? 'Asymptotically stable' : 'Unstable');
   return S;
 }
 
@@ -469,8 +463,9 @@ function build() {
     tex('gen-sol', `\\mathbf{x}(t) = ${expTex(E.alpha)}\\Big[c_1\\big(\\cos(${bt})\\,\\mathbf{p} - \\sin(${bt})\\,\\mathbf{q}\\big) + c_2\\big(\\sin(${bt})\\,\\mathbf{p} + \\cos(${bt})\\,\\mathbf{q}\\big)\\Big]`);
     tex('gen-aux', `\\lambda = ${pmTex(E.alpha, E.beta)},\\quad \\mathbf{v} = \\mathbf{p} \\pm i\\,\\mathbf{q},\\quad \\mathbf{p} = ${vecTex(E.p)},\\ \\mathbf{q} = ${vecTex(E.q)}`);
   } else if (E.type === 'repeated') {
-    tex('gen-sol', `\\mathbf{x}(t) = c_1 ${expTex(E.l1)}\\mathbf{v} + c_2 ${expTex(E.l1)}\\big(t\\,\\mathbf{v} + \\mathbf{w}\\big)`);
-    tex('gen-aux', `\\lambda = ${fmt(E.l1)}\\ \\text{(repeated)},\\quad \\mathbf{v} = ${vecTex(E.v1)},\\quad \\mathbf{w} = ${vecTex(E.w)}\\ \\text{ solves } (A-\\lambda I)\\mathbf{w} = \\mathbf{v}`);
+    // Only one eigenvector line: the eigenvalue method does not give a general solution (not covered in the course)
+    tex('gen-sol', `\\lambda = ${fmt(E.l1)}\\ \\text{(repeated)},\\quad \\mathbf{v} = ${vecTex(E.v1)}`);
+    document.getElementById('gen-aux').innerHTML = '<span class="note">This matrix has only one eigenvector line, so the eigenvalue method does not give a general solution here.</span>';
   } else {
     tex('gen-sol', `\\mathbf{x}(t) = ${expTex(E.l1)}\\begin{pmatrix}c_1\\\\c_2\\end{pmatrix}`);
     tex('gen-aux', `A = ${fmt(E.l1)}I:\\ \\text{every nonzero vector is an eigenvector}`);
@@ -483,10 +478,10 @@ function build() {
   else if (E.type === 'complex')
     expmF = `e^{At} = ${expTex(E.alpha)}\\,P\\begin{pmatrix}\\cos ${coef(E.beta)}t & \\sin ${coef(E.beta)}t\\\\ -\\sin ${coef(E.beta)}t & \\cos ${coef(E.beta)}t\\end{pmatrix}P^{-1},\\quad P = [\\,\\mathbf{p}\\ \\mathbf{q}\\,] = ${colsTex(E.p, E.q)}`;
   else if (E.type === 'repeated')
-    expmF = `e^{At} = ${expTex(E.l1)}\\big(I + t\\,(A - \\lambda I)\\big) \\quad\\text{since } (A - \\lambda I)^2 = 0`;
+    expmF = null;
   else
     expmF = `e^{At} = ${expTex(E.l1) || '1\\cdot'}\\,I`;
-  tex('expm-formula', expmF);
+  if (expmF) tex('expm-formula', expmF); else document.getElementById('expm-formula').innerHTML = '';
   let expmN = `e^{A\\,(${fmt(tStar)})} = ${matTex(M)}`;
   if (xStar) expmN += `,\\qquad \\mathbf{x}(${fmt(tStar)}) = e^{A\\,(${fmt(tStar)})}\\,\\mathbf{x}(0) = ${vecTex(xStar)}`;
   tex('expm-num', expmN);
@@ -500,8 +495,9 @@ function build() {
     return;
   }
   const ic = ICS[ICS.length-1], cc = coeffs(E, ic.x0, ic.y0);
-  partEl.innerHTML = katex.renderToString(
-    `\\mathbf{x}(0) = ${vecTex([ic.x0, ic.y0])}\\ \\Rightarrow\\ c_1 = ${fmt(cc[0], 3)},\\quad c_2 = ${fmt(cc[1], 3)}`, KX);
+  partEl.innerHTML = katex.renderToString(E.type === 'repeated'
+    ? `\\mathbf{x}(0) = ${vecTex([ic.x0, ic.y0])}`
+    : `\\mathbf{x}(0) = ${vecTex([ic.x0, ic.y0])}\\ \\Rightarrow\\ c_1 = ${fmt(cc[0], 3)},\\quad c_2 = ${fmt(cc[1], 3)}`, KX);
 
   const ts = [], x1 = [], x2 = [];
   for (let i = 0; i <= 400; i++) {
@@ -515,7 +511,7 @@ function build() {
     {x:ts, y:x2, mode:'lines', name:'x₂(t)', line:{color:col, width:2, dash:'dash'}},
   ], {
     ...BASE, showlegend:true,
-    title:{text:'Selected trajectory from the formula above', font:{size:13}},
+    title:{text:E.type === 'repeated' ? 'Selected trajectory' : 'Selected trajectory from the formula above', font:{size:13}},
     legend:{x:0.99, xanchor:'right', y:0.98, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}},
     margin:{l:52, r:16, t:32, b:44},
     xaxis:{title:'t', range:[0, Tspan], ...AX},

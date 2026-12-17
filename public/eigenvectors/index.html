@@ -45,7 +45,6 @@
           <option value="flip">Negative eigenvalue (flip)</option>
           <option value="reflect">Reflection across y = x</option>
           <option value="singular">Singular (det = 0)</option>
-          <option value="shear">Shear: only one eigenvector</option>
           <option value="scalar">Scalar multiple of I</option>
           <option value="rot">Rotation by 90°</option>
           <option value="rotscale">Rotation + scaling</option>
@@ -177,7 +176,6 @@ const PRESETS = {
   flip:     {A:[1,1,2,0],       desc:'λ = −1 reverses direction along its eigenvector. Eigenvectors need not be perpendicular.'},
   reflect:  {A:[0,1,1,0],       desc:'Vectors on y = x are unchanged (λ = 1); vectors on y = −x are flipped (λ = −1).'},
   singular: {A:[1,2,0.5,1],     desc:'det A = 0, so λ = 0 is an eigenvalue: A crushes the whole plane onto a line.'},
-  shear:    {A:[1,1,0,1],       desc:'Repeated eigenvalue λ = 1 but only one eigenvector direction — a defective matrix.'},
   scalar:   {A:[1.5,0,0,1.5],   desc:'A = 1.5 I scales everything equally, so every direction is an eigenvector.'},
   rot:      {A:[0,-1,1,0],      desc:'Rotation turns every vector, so there is no real eigenvector. The eigenvalues are ±i.'},
   rotscale: {A:[1,-1,1,1],      desc:'Rotation by 45° and scaling by √2: eigenvalues 1 ± i, again no real eigenvector.'},
@@ -280,7 +278,7 @@ function build() {
     cls = parts.join(' ');
   } else if (E.type === 'repeated') {
     list = `\\lambda_1 = \\lambda_2 = ${fmt(E.l1)},\\ \\mathbf{v} = ${vecTex(E.v1)}\\ \\text{(only one direction)}`;
-    cls = 'Repeated eigenvalue, but A − λI has rank 1, so there is only one eigenvector direction. A is "defective" and acts like a shear.';
+    cls = 'Repeated eigenvalue with only one eigenvector direction.';
   } else if (E.type === 'scalar') {
     list = `\\lambda_1 = \\lambda_2 = ${fmt(E.l1)},\\ \\text{every nonzero } \\mathbf{v} \\text{ is an eigenvector}`;
     cls = `A = ${fmt(E.l1)}I scales every vector by the same factor, so no direction turns.`;

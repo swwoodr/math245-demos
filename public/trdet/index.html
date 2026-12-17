@@ -183,7 +183,7 @@ function build(){
     const l2=( T-Math.sqrt(disc))/2;
     l1str=l1.toFixed(3); l2str=l2.toFixed(3);
     if(D<0){ classStr='Saddle'; stabStr='Unstable'; stabColor='#D44848'; }
-    else if(Math.abs(l1-l2)<1e-8){ classStr='Degenerate Node'; stabStr=T<0?'Stable':'Unstable'; stabColor=T<0?'#27A96C':'#D44848'; }
+    else if(Math.abs(l1-l2)<1e-8){ classStr=T<0?'Stable Node (repeated λ)':'Unstable Node (repeated λ)'; stabStr=T<0?'Stable':'Unstable'; stabColor=T<0?'#27A96C':'#D44848'; }
     else{ classStr=T<0?'Stable Node':'Unstable Node'; stabStr=T<0?'Stable':'Unstable'; stabColor=T<0?'#27A96C':'#D44848'; }
   } else {
     const re=T/2, im=Math.sqrt(-disc)/2;

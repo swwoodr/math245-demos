@@ -27,6 +27,11 @@ applets exactly in structure, look, and quality bar.
 6. **Every number shown to students must be correct.** Verify against hand calculations, textbook values,
    or an independent numerical check before calling an applet done (see "Correctness" below). Several real
    bugs in this project were invisible to automated tests and only caught by checking the math.
+7. **No defective matrices.** The course does not cover matrices with a repeated eigenvalue and only one
+   eigenvector (generalized eigenvectors, t·e^{λt}v solutions, "degenerate/improper nodes"). Don't add
+   presets, explanations, formulas, or practice problems for them. If free sliders can land on one,
+   just state that it has one eigenvector line (see `linear-systems`). This is about matrices only:
+   repeated roots of a second-order ODE (t·e^{rt}) are in the course.
 
 ## Repo layout
 
@@ -166,7 +171,7 @@ Conventions inside that skeleton:
   landing exactly on a root can create a phantom root next to it. See `findEquilibria` in `phase-line`.
 - **Multiplicity logic** (modification rule, repeated eigenvalues): test the textbook cases explicitly.
   A complex-conjugate pair α ± βi counts *once* (× t), a repeated real root twice (× t²).
-- **Classification edge cases:** repeated eigenvalues (one vs two eigenvectors), zero eigenvalues,
+- **Classification edge cases:** repeated eigenvalues (handle without teaching the defective case; rule 7), zero eigenvalues,
   centers (non-hyperbolic: linearization is inconclusive), and poles on the imaginary axis (simple =
   marginal, double = unstable).
 - **Guard degenerate inputs** so the page shows a message instead of NaN: division by zero, a ≥ b
