@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Undetermined Coefficients</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    .desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35;
+                               overflow-wrap:normal; word-break:normal; hyphens:auto; -webkit-hyphens:auto; }
+    .side-note { font-size:0.78rem; color:var(--muted); line-height:1.5; }
+    .hidden { display:none !important; }
+
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Undetermined Coefficients</h1>
+  <p class="demo-eq">$y'' + b\,y' + c\,y = f(t), \qquad y = y_c + y_p$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+      <div class="ctrl-section">Forcing f(t)</div>
+      <div class="ctrl-row">
+        <select id="forcing-sel" onchange="onOptions()">
+          <option value="poly">Polynomial</option>
+          <option value="exp">Exponential e^(kt)</option>
+          <option value="trig">Cosine and sine</option>
+          <option value="random">Surprise me</option>
+        </select>
+      </div>
+
+      <div class="ctrl-section">Modification rule</div>
+      <div class="ctrl-row">
+        <select id="mod-sel" onchange="onOptions()">
+          <option value="either">Either</option>
+          <option value="no">Not needed</option>
+          <option value="yes">Needed</option>
+        </select>
+        <div class="desc" id="mod-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+      <div class="ctrl-section">Problem</div>
+      <div class="ctrl-row">
+        <label class="radio-option"><input type="checkbox" id="ic-chk" checked onchange="onOptions(true)"> Include initial conditions</label>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="side-note">The link reopens this exact problem, so it can go on a slide or be sent to an instructor.</div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>Trial forms.</strong> A polynomial of degree $d$ calls for a general polynomial of degree $d$; $e^{kt}$ calls
+            for $Ae^{kt}$; $\cos\omega t$ or $\sin\omega t$ calls for $A\cos\omega t + B\sin\omega t$ (both terms, even if
+            $f$ has only one).
+          </p>
+          <p>
+            <strong>Modification rule.</strong> If any term of the trial form solves the homogeneous equation, multiply the
+            trial form by $t^s$, where $s$ is the smallest power that removes the overlap. Compare with $y_c$ first.
+          </p>
+          <p>
+            <strong>Order matters for initial conditions.</strong> Find the general solution $y = y_c + y_p$ first, then
+            apply the initial conditions to the whole thing, not to $y_c$ alone. Every solution shown is checked against a
+            numerical solution.
+          </p>
+          <p>
+            Related demo: <a href="/undetermined-coeff/" style="color:var(--blue-bright);">Undetermined Coefficients</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ Shared practice-applet framework (same in every practice page) ═══════════
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const $ = id => document.getElementById(id);
+
+// ── Exact fractions (all generated numbers are integers or fractions) ──
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return {n: n/g + 0, d: d/g}; }
+const isQ  = x => typeof x === 'object' && x !== null && 'n' in x;
+const toQ  = x => isQ(x) ? x : Q(x);
+const qadd = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.d + b.n*a.d, a.d*b.d); };
+const qmul = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.n, a.d*b.d); };
+const qval = x => isQ(x) ? x.n/x.d : x;
+const magTex = x => { const q = toQ(x); return q.d === 1 ? String(Math.abs(q.n)) : `\\frac{${Math.abs(q.n)}}{${q.d}}`; };
+const numTex = x => (qval(x) < 0 ? '-' : '') + magTex(x);
+
+// Signed sum written like a textbook from [coefficient, body] pairs.
+//   body ''          → the number itself
+//   body with '#'    → '#' is replaced by |coefficient| (e.g. '\\frac{#}{s}')
+//   body with '@'    → '@' is replaced by |coefficient|, or by nothing when it is 1 (e.g. '\\frac{@e^{t}}{t}')
+//   otherwise        → |coefficient| (omitted when 1) then body; thin space before \cos, \sin, \ln, \sec, \tan, e^
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => qval(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = qval(c), mag = magTex(c), unit = mag === '1';
+    let t;
+    if (!body) t = mag;
+    else if (body.includes('#')) t = body.replace('#', mag);
+    else if (body.includes('@')) t = body.replace('@', unit ? '' : mag);
+    else t = (unit ? '' : mag + (/^(\\cos|\\sin|\\ln|\\sec|\\tan|\\cot|\\csc|\\arctan|e\^)/.test(body) ? '\\,' : '')) + body;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + t;
+  }).join('');
+}
+// "a + b" where b may start with a minus sign
+const plusJoin = (a, b) => b === '0' ? a : a === '0' ? b : b.startsWith('-') ? `${a} - ${b.slice(1)}` : `${a} + ${b}`;
+const expT = k => { const v = qval(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : numTex(k)}t}`; };
+const tPow = n => n === 0 ? '' : n === 1 ? 't' : `t^{${n}}`;
+const trigArg = w => w === 1 ? 't' : `${w}t`;
+const linF = (v, n) => n === 0 ? v : `(${v} ${n > 0 ? '-' : '+'} ${Math.abs(n)})`;     // (s - 2), (r + 3), s
+const K = (s, display = true) => katex.renderToString(s, {...KX, displayMode:display});
+
+// ── Seeded random numbers: the problem number plus the options always give the same problem ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ri   = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const nz   = (rng, m) => { let v; do v = ri(rng, -m, m); while (v === 0); return v; };
+
+// Classic RK4 for a first-order system x' = f(t, x)
+function rk4(f, t0, x0, t1, n) {
+  const h = (t1 - t0)/n, ts = [t0], xs = [x0.slice()];
+  let t = t0, x = x0.slice();
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, x), k2 = f(t + h/2, x.map((v, j) => v + h/2*k1[j]));
+    const k3 = f(t + h/2, x.map((v, j) => v + h/2*k2[j])), k4 = f(t + h, x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])); t += h;
+    ts.push(t); xs.push(x.slice());
+  }
+  return {ts, xs};
+}
+const clean = arr => arr.map(v => isFinite(v) ? v : null);
+
+// ── Problem state, options, and URL ──
+// Each page defines: OPTS, genProblem(o, rng), problemTag(pr), statementHTML(pr), buildSteps(pr),
+// drawFinal(pr), verify(pr) → max error, checkText(pr, err), and optionally onOptsChanged(o).
+let PR = null, revealed = 0, STEPS = [];
+function readOpts() {
+  const o = {};
+  for (const d of OPTS) {
+    if (d.kind === 'select') o[d.key] = $(d.id).value;
+    else if (d.kind === 'radio') o[d.key] = document.querySelector(`input[name="${d.id}"]:checked`).value;
+    else o[d.key] = $(d.id).checked ? 1 : 0;
+  }
+  return o;
+}
+function applyURL() {
+  const q = new URLSearchParams(location.search);
+  for (const d of OPTS) {
+    const v = q.get(d.key);
+    if (v === null) continue;
+    if (d.kind === 'select') { if ([...$(d.id).options].some(op => op.value === v)) $(d.id).value = v; }
+    else if (d.kind === 'radio') { const el = document.querySelector(`input[name="${d.id}"][value="${v}"]`); if (el) el.checked = true; }
+    else $(d.id).checked = v === '1';
+  }
+  const p = parseInt(q.get('p'), 10);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+function generate(seed) {
+  const o = readOpts();
+  if (typeof onOptsChanged === 'function') onOptsChanged(o);
+  // Options marked keep (like "include an initial condition") don't change the problem itself
+  const key = OPTS.filter(d => !d.keep).map(d => o[d.key]).join('|') + '|' + seed;
+  PR = genProblem(o, mulberry32(hashStr(key)));
+  PR.seed = seed; PR.o = o;
+  const url = `${location.pathname}?${OPTS.map(d => `${d.key}=${o[d.key]}`).join('&')}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+function render() {
+  $('seed-v').textContent = PR.seed;
+  $('prob-title').textContent = `Problem ${PR.seed}`;
+  $('prob-tag').textContent = problemTag(PR);
+  $('prob-statement').innerHTML = statementHTML(PR);
+  STEPS = buildSteps(PR);
+  const box = $('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `<div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>${s.html}
+        <p class="note" id="check-note"></p></div>${s.plots || ''}`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+function updateStepBar() {
+  STEPS.forEach((s, i) => $(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  const done = revealed >= STEPS.length;
+  $('next-btn').disabled = done; $('next-btn').style.opacity = done ? 0.4 : '';
+  $('all-btn').disabled = done;
+  $('hide-btn').disabled = revealed === 0;
+  $('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (done) {
+    drawFinal(PR);
+    $('check-note').textContent = checkText(PR, verify(PR));
+  }
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  $(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll() { revealed = STEPS.length; updateStepBar(); }
+function hideAll()   { revealed = 0; updateStepBar(); }
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+function copyLink() {
+  const btn = $('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+// Standard "checked against a numerical solution" sentence
+const errText = err => err < 1e-12 ? '1e-12' : err.toExponential(0);
+
+// ═══ Page-specific code ═══════════════════════════════════════════════════════
+const OPTS = [
+  {id:'forcing-sel', key:'forcing', kind:'select'},
+  {id:'mod-sel',     key:'mod',     kind:'select'},
+  {id:'level',       key:'level',   kind:'radio'},
+  {id:'ic-chk',      key:'ic',      kind:'check', keep:true},
+];
+const MODDESC = {either:'Sometimes the trial form needs a factor of t, sometimes not.', no:'No term of the trial form solves the homogeneous equation.', yes:'The trial form overlaps y_c, so it must be multiplied by t (or t²).'};
+const FNAMES = {poly:'Polynomial forcing', exp:'Exponential forcing', trig:'Trigonometric forcing'};
+function onOptsChanged(o) { $('mod-desc').textContent = MODDESC[o.mod]; }
+const LET = ['A', 'B', 'C', 'D'];
+
+// ── Homogeneous part (roots chosen first, so everything stays integer) ──
+// roots: {kind:'real', r1, r2} | {kind:'rep', r} | {kind:'cx', al, be}
+function bc(rt) {
+  if (rt.kind === 'real') return [-(rt.r1 + rt.r2), rt.r1*rt.r2];
+  if (rt.kind === 'rep') return [-2*rt.r, rt.r*rt.r];
+  return [-2*rt.al, rt.al*rt.al + rt.be*rt.be];
+}
+function randomRoots(rng, R, bad) {
+  for (let t = 0; t < 200; t++) {
+    let rt;
+    if (rng() < 0.6) { const r1 = ri(rng, -R, R), r2 = ri(rng, -R, R); if (r1 === r2) continue; rt = {kind:'real', r1:Math.min(r1, r2), r2:Math.max(r1, r2)}; }
+    else rt = {kind:'cx', al:ri(rng, -2, 2), be:ri(rng, 1, 3)};
+    if (!bad(rt)) return rt;
+  }
+  return {kind:'cx', al:-1, be:3};
+}
+function ycTex(rt, c) {   // c = null → symbolic
+  const term = (cv, sym, body) => c === null ? [1, sym + body] : [cv, body];
+  const [k1, k2] = c || [null, null];
+  if (rt.kind === 'real') return joinTerms([term(k1, 'c_1', expT(rt.r1)), term(k2, 'c_2', expT(rt.r2))]);
+  const pre = rt.kind === 'rep' ? expT(rt.r) : expT(rt.al);
+  const inner = rt.kind === 'rep' ? [term(k1, 'c_1', ''), term(k2, 'c_2', 't')]
+              : [term(k1, 'c_1', `\\cos ${trigArg(rt.be)}`), term(k2, 'c_2', `\\sin ${trigArg(rt.be)}`)];
+  const nzs = inner.filter(([v]) => v !== 0);
+  if (!pre) return joinTerms(inner);
+  if (nzs.length === 1) return joinTerms([[nzs[0][0], pre + nzs[0][1]]]);
+  return `${pre}\\left(${joinTerms(inner)}\\right)`;
+}
+function ycAt(rt, c1, c2, t) {
+  if (rt.kind === 'real') return c1*Math.exp(rt.r1*t) + c2*Math.exp(rt.r2*t);
+  if (rt.kind === 'rep') return (c1 + c2*t)*Math.exp(rt.r*t);
+  return Math.exp(rt.al*t)*(c1*Math.cos(rt.be*t) + c2*Math.sin(rt.be*t));
+}
+// y_c(0) and y_c'(0) as [coef of c1, coef of c2]
+function ycIC(rt) {
+  if (rt.kind === 'real') return [[1, 1], [rt.r1, rt.r2]];
+  if (rt.kind === 'rep') return [[1, 0], [rt.r, 1]];
+  return [[1, 0], [rt.al, rt.be]];
+}
+function rootsTex(rt) {
+  if (rt.kind === 'real') return `r_1 = ${rt.r1}, \\quad r_2 = ${rt.r2}`;
+  if (rt.kind === 'rep') return `r = ${rt.r} \\ \\text{(repeated)}`;
+  return `r = ${rt.al === 0 ? '' : rt.al} \\pm ${rt.be === 1 ? '' : rt.be}i`;
+}
+
+// ── Polynomials as coefficient arrays (index = power) ──
+const pder = p => p.slice(1).map((c, i) => c*(i + 1));
+
+function genProblem(o, rng) {
+  const hard = o.level === 'hard', R = hard ? 5 : 3, M = hard ? 4 : 3, cM = hard ? 3 : 2;
+  const kind = o.forcing === 'random' ? pick(rng, ['poly', 'exp', 'trig']) : o.forcing;
+  const want = o.mod === 'yes' ? 1 : o.mod === 'no' ? 0 : (rng() < 0.5 ? 1 : 0);
+  const pr = {kind, hard};
+  if (kind === 'poly') {
+    pr.d = hard ? ri(rng, 1, 2) : ri(rng, 0, 1);
+    pr.s = want;
+    pr.rt = want ? {kind:'real', r1:0, r2:nz(rng, R)} : randomRoots(rng, R, rt => rt.kind === 'real' && (rt.r1 === 0 || rt.r2 === 0));
+    if (pr.rt.kind === 'real' && pr.rt.r1 > pr.rt.r2) [pr.rt.r1, pr.rt.r2] = [pr.rt.r2, pr.rt.r1];
+  } else if (kind === 'exp') {
+    pr.k = nz(rng, 3);
+    if (want && hard && rng() < 0.35) { pr.s = 2; pr.rt = {kind:'rep', r:pr.k}; }
+    else if (want) { pr.s = 1; let r2; do r2 = ri(rng, -R, R); while (r2 === pr.k); pr.rt = {kind:'real', r1:Math.min(pr.k, r2), r2:Math.max(pr.k, r2)}; }
+    else { pr.s = 0; pr.rt = randomRoots(rng, R, rt => rt.kind === 'real' && (rt.r1 === pr.k || rt.r2 === pr.k)); }
+  } else {
+    pr.w = ri(rng, 1, hard ? 3 : 2);
+    pr.s = want;
+    pr.rt = want ? {kind:'cx', al:0, be:pr.w} : randomRoots(rng, R, rt => rt.kind === 'cx' && rt.al === 0 && rt.be === pr.w);
+  }
+  [pr.b, pr.c] = bc(pr.rt);
+  const {b, c} = pr;
+
+  // Choose y_p's coefficients, then compute the forcing f = L[y_p]; build the coefficient equations
+  if (kind === 'poly') {
+    pr.X = Array.from({length:pr.d + 1}, (_, j) => j === pr.d ? nz(rng, M) : ri(rng, -M, M));   // X[j]: coefficient of t^(s+j)
+    const Y = Array(pr.s).fill(0).concat(pr.X);                                                  // y_p as a polynomial
+    const Y1 = pder(Y), Y2 = pder(Y1);
+    pr.f = Array.from({length:pr.d + 1}, (_, i) => (Y2[i] || 0) + b*(Y1[i] || 0) + c*(Y[i] || 0));
+    pr.Y = Y;
+    // L[t^n] coefficient of t^i: n(n−1)[i = n−2] + b n [i = n−1] + c [i = n]
+    pr.M = Array.from({length:pr.d + 1}, (_, i) => Array.from({length:pr.d + 1}, (_, j) => {
+      const n = pr.s + j; return (i === n - 2 ? n*(n - 1) : 0) + (i === n - 1 ? b*n : 0) + (i === n ? c : 0);
+    }));
+  } else if (kind === 'exp') {
+    pr.X = [nz(rng, M)];
+    const P = pr.k*pr.k + b*pr.k + c, dP = 2*pr.k + b;
+    pr.fac = pr.s === 0 ? P : pr.s === 1 ? dP : 2;
+    pr.F = pr.fac*pr.X[0];
+    pr.M = [[pr.fac]]; pr.f = [pr.F];
+  } else {
+    do pr.X = [ri(rng, -M, M), ri(rng, -M, M)]; while (!pr.X[0] && !pr.X[1]);
+    const w = pr.w, [A, B] = pr.X;
+    pr.M = pr.s === 0 ? [[c - w*w, b*w], [-b*w, c - w*w]] : [[0, 2*w], [-2*w, 0]];
+    pr.f = [pr.M[0][0]*A + pr.M[0][1]*B, pr.M[1][0]*A + pr.M[1][1]*B];   // [cos coefficient, sin coefficient]
+  }
+
+  // Initial conditions from integer c1, c2
+  const [yp0, yp1] = ypIC(pr), [r0, r1] = ycIC(pr.rt), lim = hard ? 16 : 10;
+  for (let t = 0; t < 400; t++) {
+    const c1 = nz(rng, cM), c2 = nz(rng, cM), y0 = r0[0]*c1 + r0[1]*c2 + yp0, y1 = r1[0]*c1 + r1[1]*c2 + yp1;
+    if (Math.abs(y0) > lim || Math.abs(y1) > lim) continue;
+    Object.assign(pr, {c1, c2, y0, y1}); break;
+  }
+  if (pr.c1 === undefined) { pr.c1 = 1; pr.c2 = 1; pr.y0 = r0[0] + r0[1] + yp0; pr.y1 = r1[0] + r1[1] + yp1; }
+  pr.yp0 = yp0; pr.yp1 = yp1;
+  return pr;
+}
+function ypIC(pr) {
+  if (pr.kind === 'poly') return [pr.Y[0] || 0, pr.Y[1] || 0];
+  if (pr.kind === 'exp') return pr.s === 0 ? [pr.X[0], pr.k*pr.X[0]] : pr.s === 1 ? [0, pr.X[0]] : [0, 0];
+  return pr.s === 0 ? [pr.X[0], pr.w*pr.X[1]] : [0, pr.X[0]];
+}
+function ypAt(pr, t) {
+  if (pr.kind === 'poly') return pr.Y.reduceRight((acc, co) => acc*t + co, 0);
+  if (pr.kind === 'exp') return pr.X[0]*Math.pow(t, pr.s)*Math.exp(pr.k*t);
+  return Math.pow(t, pr.s)*(pr.X[0]*Math.cos(pr.w*t) + pr.X[1]*Math.sin(pr.w*t));
+}
+function fAt(pr, t) {
+  if (pr.kind === 'poly') return pr.f.reduceRight((acc, co) => acc*t + co, 0);
+  if (pr.kind === 'exp') return pr.F*Math.exp(pr.k*t);
+  return pr.f[0]*Math.cos(pr.w*t) + pr.f[1]*Math.sin(pr.w*t);
+}
+const cosT = w => `\\cos ${trigArg(w)}`, sinT = w => `\\sin ${trigArg(w)}`;
+function fTex(pr) {
+  if (pr.kind === 'poly') return joinTerms(pr.f.map((co, i) => [co, tPow(i)]).reverse());
+  if (pr.kind === 'exp') return joinTerms([[pr.F, expT(pr.k)]]);
+  return joinTerms([[pr.f[0], cosT(pr.w)], [pr.f[1], sinT(pr.w)]]);
+}
+// Trial form with letters; s = power of t in front
+function trialTex(pr, s) {
+  const ts = tPow(s);
+  if (pr.kind === 'poly') {
+    const inner = Array.from({length:pr.d + 1}, (_, j) => `${LET[j]}${tPow(pr.d - j)}`).join(' + ');
+    if (pr.d === 0) return `A${ts}`;
+    return s ? `${ts}\\left(${inner}\\right)` : inner;
+  }
+  if (pr.kind === 'exp') return `A${ts}${expT(pr.k)}`;
+  const inner = `A${cosT(pr.w)} + B${sinT(pr.w)}`;
+  return s ? `${ts}\\left(${inner}\\right)` : inner;
+}
+function ypTex(pr) {
+  if (pr.kind === 'poly') return joinTerms(pr.Y.map((co, n) => [co, tPow(n)]).reverse());
+  if (pr.kind === 'exp') return joinTerms([[pr.X[0], tPow(pr.s) + expT(pr.k)]]);
+  const ts = tPow(pr.s);
+  return joinTerms([[pr.X[0], ts + cosT(pr.w)], [pr.X[1], ts + sinT(pr.w)]]);
+}
+const eqTex = pr => `${joinTerms([[1, "y''"], [pr.b, "y'"], [pr.c, 'y']])} = ${fTex(pr)}`;
+
+function problemTag(pr) { return `${FNAMES[pr.kind]} · ${pr.hard ? 'Harder' : 'Easier'}`; }
+function statementHTML(pr) {
+  return pr.o.ic
+    ? `<p>Solve the initial value problem</p>${K(`${eqTex(pr)}, \\qquad y(0) = ${pr.y0}, \\quad y'(0) = ${pr.y1}.`)}`
+    : `<p>Find the general solution of</p>${K(`${eqTex(pr)}.`)}`;
+}
+
+function buildSteps(pr) {
+  const steps = [], rt = pr.rt;
+  // 1. Complementary solution
+  steps.push({title:'Complementary solution', html:
+    K(`${joinTerms([[1, 'r^2'], [pr.b, 'r'], [pr.c, '']])} = 0 \\quad\\Rightarrow\\quad ${rootsTex(rt)}`) +
+    K(`y_c = ${ycTex(rt, null)}`)});
+
+  // 2. Trial form
+  let base, why;
+  if (pr.kind === 'poly') {
+    base = `f is a polynomial of degree ${pr.d}, so start with a general polynomial of degree ${pr.d}:`;
+    why = pr.s ? `But ${K('r = 0', false)} is a root, so constants solve the homogeneous equation and the constant term ${K(LET[pr.d], false)} duplicates part of ${K('y_c', false)}. Multiply by ${K('t', false)}:`
+               : `${K('r = 0', false)} is not a root, so no term duplicates ${K('y_c', false)}.`;
+  } else if (pr.kind === 'exp') {
+    base = `f is a multiple of ${K(expT(pr.k), false)}, so start with`;
+    why = pr.s === 2 ? `But ${K(`r = ${pr.k}`, false)} is a double root: both ${K(expT(pr.k), false)} and ${K('t' + expT(pr.k), false)} solve the homogeneous equation. Multiply by ${K('t^2', false)}:`
+        : pr.s === 1 ? `But ${K(`r = ${pr.k}`, false)} is a root, so ${K(expT(pr.k), false)} solves the homogeneous equation. Multiply by ${K('t', false)}:`
+        : `${K(`r = ${pr.k}`, false)} is not a root, so no modification is needed.`;
+  } else {
+    base = `f involves ${K(cosT(pr.w), false)} and ${K(sinT(pr.w), false)}, so start with both:`;
+    why = pr.s ? `But the roots are ${K(`\\pm ${pr.w === 1 ? '' : pr.w}i`, false)}, so ${K(cosT(pr.w), false)} and ${K(sinT(pr.w), false)} solve the homogeneous equation. Multiply by ${K('t', false)}:`
+               : `${K(`\\pm ${pr.w === 1 ? '' : pr.w}i`, false)} are not roots, so no modification is needed.`;
+  }
+  let s2 = `<p>${base}</p>${K(`y_p = ${trialTex(pr, 0)}`)}<p>${why}</p>`;
+  if (pr.s) s2 += K(`y_p = ${trialTex(pr, pr.s)}`);
+  steps.push({title:'Form of the particular solution', html:s2});
+
+  // 3. Substitute and match coefficients
+  const nU = pr.M[0].length, letters = LET.slice(0, nU);
+  const varOf = j => pr.kind === 'poly' ? LET[pr.d - j] : letters[j];   // poly unknown j multiplies t^(s+j)
+  let labels, order;
+  if (pr.kind === 'poly') { order = Array.from({length:pr.d + 1}, (_, i) => pr.d - i); labels = i => i === 0 ? '\\text{constants}' : tPow(i); }
+  else if (pr.kind === 'exp') { order = [0]; labels = () => expT(pr.k); }
+  else { order = [0, 1]; labels = i => i === 0 ? cosT(pr.w) : sinT(pr.w); }
+  const rows = order.map(i => {
+    const lhs = joinTerms(pr.M[i].map((m, j) => [m, varOf(j)]).sort((x, y) => x[1] < y[1] ? -1 : 1));
+    return lhs === '0' ? null : `${lhs} &= ${pr.f[i]} && (${labels(i)})`;
+  }).filter(Boolean);
+  const sols = (pr.kind === 'poly' ? pr.X.map((x, j) => [LET[pr.d - j], x]).sort() : letters.map((l, j) => [l, pr.X[j]]))
+               .map(([l, x]) => `${l} = ${x}`).join(', \\quad ');
+  steps.push({title:'Substitute and match coefficients', html:
+    `<p>Compute ${K("y_p'", false)} and ${K("y_p''", false)}, substitute into the equation, and match the coefficients of each kind of term:</p>` +
+    K(`\\begin{aligned} ${rows.join(' \\\\ ')} \\end{aligned}`) + K(`\\Rightarrow\\quad ${sols}`)});
+
+  // 4. y_p and general solution
+  steps.push({title:'Particular and general solution', html:K(`y_p = ${ypTex(pr)}`) + K(`y = ${plusJoin(ycTex(rt, null), ypTex(pr))}`)});
+
+  // 5. Initial conditions
+  if (pr.o.ic) {
+    const [r0, r1] = ycIC(rt);
+    const row = (co, ypv, rhs, lab) => `${lab} &= ${joinTerms([[co[0], 'c_1'], [co[1], 'c_2'], [ypv, '']])} = ${rhs}`;
+    steps.push({title:'Constants from the initial conditions', html:
+      `<p>Apply the conditions to the whole solution ${K('y = y_c + y_p', false)} (here ${K(`y_p(0) = ${pr.yp0}`, false)}, ${K(`y_p'(0) = ${pr.yp1}`, false)}):</p>` +
+      K(`\\begin{aligned} ${row(r0, pr.yp0, pr.y0, 'y(0)')} \\\\ ${row(r1, pr.yp1, pr.y1, "y'(0)")} \\end{aligned} \\qquad\\Rightarrow\\qquad c_1 = ${pr.c1}, \\quad c_2 = ${pr.c2}`)});
+  }
+
+  steps.push({title: pr.o.ic ? 'Solution' : 'Check the particular solution', final:true,
+    html: pr.o.ic ? K(`y(t) = ${plusJoin(ycTex(rt, [pr.c1, pr.c2]), ypTex(pr))}`)
+                  : `<p>The plot shows ${K('y_p', false)} and a few full solutions ${K('y_c + y_p', false)}.</p>`,
+    plots:'<div class="plot-box"><div id="final-plot" style="height:320px;"></div></div>'});
+  return steps;
+}
+function tEnd(pr) {
+  const rt = pr.rt, rates = rt.kind === 'real' ? [rt.r1, rt.r2] : rt.kind === 'rep' ? [rt.r] : [rt.al];
+  if (pr.kind === 'exp') rates.push(pr.k);
+  const g = Math.max(...rates);
+  return g > 0 ? Math.min(5, Math.max(1.2, 3/g)) : pr.kind === 'trig' ? Math.max(4, 3*2*Math.PI/pr.w) : 6;
+}
+function drawFinal(pr) {
+  const T = tEnd(pr), n = 400, ts = Array.from({length:n + 1}, (_, i) => T*i/n), traces = [];
+  if (pr.o.ic) {
+    traces.push({x:ts, y:ts.map(t => ycAt(pr.rt, pr.c1, pr.c2, t) + ypAt(pr, t)), mode:'lines', name:'y(t)', line:{color:'#f0a500', width:3}});
+    traces.push({x:ts, y:ts.map(t => ypAt(pr, t)), mode:'lines', name:'y_p(t)', line:{color:'#4d9fff', width:2, dash:'dash'}});
+  } else {
+    for (const [c1, c2] of [[1, 1], [-1, 2], [2, -1]])
+      traces.push({x:ts, y:ts.map(t => ycAt(pr.rt, c1, c2, t) + ypAt(pr, t)), mode:'lines', hoverinfo:'skip', showlegend:c1 === 1,
+                   name:'y_c + y_p', line:{color:'rgba(232,237,248,0.35)', width:1.5}});
+    traces.push({x:ts, y:ts.map(t => ypAt(pr, t)), mode:'lines', name:'y_p(t)', line:{color:'#f0a500', width:3}});
+  }
+  Plotly.react('final-plot', traces, {...BASE, showlegend:true, legend:LEGEND, title:{text:'Solution', font:{size:13}},
+    xaxis:{title:'t', range:[0, T], ...AX}, yaxis:{title:'y', ...AX}}, CFG);
+}
+// Full solution vs RK4 on y'' = f − b y' − c y
+function verify(pr) {
+  const T = tEnd(pr), f = (t, x) => [x[1], fAt(pr, t) - pr.b*x[1] - pr.c*x[0]];
+  const {ts, xs} = rk4(f, 0, [pr.y0, pr.y1], T, 6000);
+  let err = 0;
+  ts.forEach((t, i) => { if (i % 300 === 0) { const ex = ycAt(pr.rt, pr.c1, pr.c2, t) + ypAt(pr, t); err = Math.max(err, Math.abs(xs[i][0] - ex)/Math.max(1, Math.abs(ex))); } });
+  return err;
+}
+function checkText(pr, err) {
+  return `Checked: ${pr.o.ic ? 'this solution' : 'y_c + y_p (with the constants used in the plot)'} agrees with a numerical (RK4) solution of the equation to within ${errText(err)}.`;
+}
+
+window.addEventListener('load', () => { const p = applyURL(); generate(p || randomSeed()); });
+</script>
+</body>
+</html>

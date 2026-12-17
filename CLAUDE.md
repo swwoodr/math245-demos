@@ -39,7 +39,7 @@ applets exactly in structure, look, and quality bar.
 public/
   index.html               landing page: card grid in sections (edit only to add your card)
   style.css                shared design system for every page
-  <slug>/index.html        one applet each (32 exist)
+  <slug>/index.html        one applet each (39 exist)
 templates/
   applet-template.html     working starter applet — copy this
 tools/
@@ -181,8 +181,11 @@ Conventions inside that skeleton:
 ## Practice applets (problem generators)
 
 Besides demos, the site has practice applets: the student picks the properties of a problem, gets a
-problem with clean numbers, and reveals a worked solution one step at a time. `practice-systems`
-(eigenvalue method for x′ = Ax) is the model; copy its structure for new problem types.
+problem with clean numbers, and reveals a worked solution one step at a time. Eight exist (`practice-systems` plus
+seven newer ones). For a new problem type, copy one of the newer pages (e.g. `practice-homogeneous`): its
+script has a "Shared practice-applet framework" section (exact fractions, `joinTerms`, seeded RNG, URL options,
+step reveal, RK4) that is identical in every newer practice page, followed by the page-specific part, which
+defines `OPTS`, `genProblem`, `problemTag`, `statementHTML`, `buildSteps`, `drawFinal`, `verify`, and `checkText`.
 
 - **Build each problem backward from its answer** so the numbers are clean: choose the roots,
   eigenvalues, or constants first, then construct the problem (e.g. A = PDP⁻¹ with integer P and
@@ -240,7 +243,7 @@ Textbook: Edwards, Penney & Calvis, *Differential Equations with Boundary Value 
 | **Block I** | **First-order ODEs and numerical methods** | |
 | 1 | ODEs, solutions, IVPs; integrals as solutions; position/velocity from acceleration (§1.1–1.2) | — **open** |
 | 2 | Separable equations (§1.4) | population (exponential case only) — **open for general separable** |
-| 3–4 | Linear first-order, integrating factors; growth/decay, Newton's cooling, mixing (§1.5) | `mixing`, `cooling`, `population` |
+| 3–4 | Linear first-order, integrating factors; growth/decay, Newton's cooling, mixing (§1.5) | `mixing`, `cooling`, `population`, `practice-first-order` (practice) |
 | 5 | Exponential vs logistic population models (§2.1) | `population` |
 | 6 | Slope fields and solution curves (§1.3) | `slope-field` |
 | 7 | Equilibria, phase lines, stability (§2.2) | `phase-line` |
@@ -249,10 +252,10 @@ Textbook: Edwards, Penney & Calvis, *Differential Equations with Boundary Value 
 | 12 | Rocket propulsion, Tsiolkovsky; comparing solvers (§2.3) | `rocket` |
 | **Block II** | **Second-order linear equations** | |
 | 14 | Linear independence, Wronskian, superposition (§3.1–3.2) | — **open** |
-| 15–16 | Characteristic equation; real, repeated, complex roots; Euler's formula (§3.3) | `char-roots`, `euler-formula`, `complex-plane` |
+| 15–16 | Characteristic equation; real, repeated, complex roots; Euler's formula (§3.3) | `char-roots`, `euler-formula`, `complex-plane`, `practice-homogeneous` (practice) |
 | 17 | Mechanical vibrations: free, damped (§3.4) | `smd`, `simple-pendulum` |
-| 18–19 | Undetermined coefficients, modification rule (§3.5) | `undetermined-coeff` |
-| 20 | Variation of parameters (§3.5) | — **open** |
+| 18–19 | Undetermined coefficients, modification rule (§3.5) | `undetermined-coeff`, `practice-undetermined` (practice) |
+| 20 | Variation of parameters (§3.5) | `practice-variation` (practice only) — **demo open** |
 | 21–22 | Forced oscillations, resonance, practical vs pure resonance (§3.6) | `resonance` |
 | 23 | RLC circuits (§3.7) | `rlc` |
 | **Block III** | **Linear and nonlinear systems** | |
@@ -262,14 +265,14 @@ Textbook: Edwards, Penney & Calvis, *Differential Equations with Boundary Value 
 | 29 | Matrix exponential e^{At} (§5.6) | panel in `linear-systems` |
 | 30 | Nonhomogeneous systems, variation of parameters (§5.7) | — **open** |
 | 31 | Stability and the phase plane (§6.1) | `linear-systems`, `trdet` |
-| 32 | Jacobian, linearization, hyperbolic equilibria (§6.2) | `linearization` |
+| 32 | Jacobian, linearization, hyperbolic equilibria (§6.2) | `linearization`, `practice-jacobian` (practice) |
 | 33 | Predator–prey, competition, Lanchester combat models (§6.3) | `lotka-volterra`, `lanchester` |
 | 34 | Nonlinear pendulum vs linearized; Duffing oscillator (§6.4) | `simple-pendulum`, `pendulum-phase`, `duffing` |
 | 35 | SIR epidemic model, R₀, vaccination and quarantine (§6.3–6.4) | `sir` |
 | **Block IV** | **Laplace transforms** | |
-| 37 | Laplace and inverse transforms (§7.1) | `laplace` |
-| 38 | Solving IVPs by transform (§7.2) | `laplace` (IVP mode) |
-| 39 | Heaviside functions, t-shifting, piecewise and periodic inputs (§7.5) | `heaviside` — **periodic inputs open** |
+| 37 | Laplace and inverse transforms (§7.1) | `laplace`, `practice-laplace` (practice) |
+| 38 | Solving IVPs by transform (§7.2) | `laplace` (IVP mode), `practice-laplace` (IVP mode) |
+| 39 | Heaviside functions, t-shifting, piecewise and periodic inputs (§7.5) | `heaviside`, `practice-heaviside` (practice) — **periodic inputs open** |
 | 40 | Dirac delta, impulses (§7.6) | `heaviside` (multiple impulses) |
 | 41 | Applications: damping and resonance via Laplace, with translations (§7.3) | — **open** (related: `s-plane`, in Advanced Topics) |
 

@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Partial Fractions and Laplace Transforms</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    .desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35;
+                               overflow-wrap:normal; word-break:normal; hyphens:auto; -webkit-hyphens:auto; }
+    .side-note { font-size:0.78rem; color:var(--muted); line-height:1.5; }
+    .hidden { display:none !important; }
+
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Partial Fractions and Laplace Transforms</h1>
+  <p class="demo-eq">$\mathcal{L}\{e^{at}\} = \dfrac{1}{s-a}, \quad \mathcal{L}\{t^ne^{at}\} = \dfrac{n!}{(s-a)^{n+1}}, \quad \mathcal{L}\{e^{at}\cos bt\} = \dfrac{s-a}{(s-a)^2+b^2}, \quad \mathcal{L}\{e^{at}\sin bt\} = \dfrac{b}{(s-a)^2+b^2}$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+      <div class="ctrl-section">Problem type</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="mode" value="inverse" checked onchange="onOptions()"> Inverse transform</label>
+        <label class="radio-option"><input type="radio" name="mode" value="ivp" onchange="onOptions()"> Solve an IVP</label>
+      </div>
+
+      <div class="ctrl-section">Factors of the denominator</div>
+      <div class="ctrl-row">
+        <select id="type-sel" onchange="onOptions()">
+          <option value="distinct">Distinct linear factors</option>
+          <option value="repeated">Repeated linear factor</option>
+          <option value="complex">Irreducible quadratic</option>
+          <option value="mixed">Linear and quadratic</option>
+          <option value="random">Surprise me</option>
+        </select>
+        <div class="desc" id="type-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+      <div class="ctrl-section">Problem</div>
+
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="side-note">The link reopens this exact problem, so it can go on a slide or be sent to an instructor.</div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>Partial fraction forms.</strong> Each linear factor $(s - a)$ gives $\frac{A}{s-a}$. A repeated factor
+            $(s - a)^k$ gives $\frac{A_1}{s-a} + \cdots + \frac{A_k}{(s-a)^k}$. An irreducible quadratic gives
+            $\frac{Cs + D}{s^2 + bs + c}$.
+          </p>
+          <p>
+            <strong>Finding the constants.</strong> Multiply through by the denominator. Substituting $s = a$ for each linear
+            factor (the cover-up method) gives one constant at a time; match coefficients of powers of $s$ for the rest.
+          </p>
+          <p>
+            <strong>Quadratic factors.</strong> Complete the square, $(s - \alpha)^2 + \beta^2$, and split the numerator as
+            $C(s - \alpha) + B\beta$ so the two pieces match the cosine and sine transforms.
+          </p>
+          <p>
+            <strong>Checking.</strong> Every answer shown is checked by computing its Laplace transform numerically
+            and comparing with $F(s)$; IVP answers are also checked against a numerical solution of the equation.
+            Related demo: <a href="/laplace/" style="color:var(--blue-bright);">Laplace Transform</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ Shared practice-applet framework (same in every practice page) ═══════════
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const $ = id => document.getElementById(id);
+
+// ── Exact fractions (all generated numbers are integers or fractions) ──
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return {n: n/g + 0, d: d/g}; }
+const isQ  = x => typeof x === 'object' && x !== null && 'n' in x;
+const toQ  = x => isQ(x) ? x : Q(x);
+const qadd = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.d + b.n*a.d, a.d*b.d); };
+const qmul = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.n, a.d*b.d); };
+const qval = x => isQ(x) ? x.n/x.d : x;
+const magTex = x => { const q = toQ(x); return q.d === 1 ? String(Math.abs(q.n)) : `\\frac{${Math.abs(q.n)}}{${q.d}}`; };
+const numTex = x => (qval(x) < 0 ? '-' : '') + magTex(x);
+
+// Signed sum written like a textbook from [coefficient, body] pairs.
+//   body ''          → the number itself
+//   body with '#'    → '#' is replaced by |coefficient| (e.g. '\\frac{#}{s}')
+//   body with '@'    → '@' is replaced by |coefficient|, or by nothing when it is 1 (e.g. '\\frac{@e^{t}}{t}')
+//   otherwise        → |coefficient| (omitted when 1) then body; thin space before \cos, \sin, \ln, \sec, \tan, e^
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => qval(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = qval(c), mag = magTex(c), unit = mag === '1';
+    let t;
+    if (!body) t = mag;
+    else if (body.includes('#')) t = body.replace('#', mag);
+    else if (body.includes('@')) t = body.replace('@', unit ? '' : mag);
+    else t = (unit ? '' : mag + (/^(\\cos|\\sin|\\ln|\\sec|\\tan|\\cot|\\csc|\\arctan|e\^)/.test(body) ? '\\,' : '')) + body;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + t;
+  }).join('');
+}
+// "a + b" where b may start with a minus sign
+const plusJoin = (a, b) => b === '0' ? a : a === '0' ? b : b.startsWith('-') ? `${a} - ${b.slice(1)}` : `${a} + ${b}`;
+const expT = k => { const v = qval(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : numTex(k)}t}`; };
+const tPow = n => n === 0 ? '' : n === 1 ? 't' : `t^{${n}}`;
+const trigArg = w => w === 1 ? 't' : `${w}t`;
+const linF = (v, n) => n === 0 ? v : `(${v} ${n > 0 ? '-' : '+'} ${Math.abs(n)})`;     // (s - 2), (r + 3), s
+const K = (s, display = true) => katex.renderToString(s, {...KX, displayMode:display});
+
+// ── Seeded random numbers: the problem number plus the options always give the same problem ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ri   = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const nz   = (rng, m) => { let v; do v = ri(rng, -m, m); while (v === 0); return v; };
+
+// Classic RK4 for a first-order system x' = f(t, x)
+function rk4(f, t0, x0, t1, n) {
+  const h = (t1 - t0)/n, ts = [t0], xs = [x0.slice()];
+  let t = t0, x = x0.slice();
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, x), k2 = f(t + h/2, x.map((v, j) => v + h/2*k1[j]));
+    const k3 = f(t + h/2, x.map((v, j) => v + h/2*k2[j])), k4 = f(t + h, x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])); t += h;
+    ts.push(t); xs.push(x.slice());
+  }
+  return {ts, xs};
+}
+const clean = arr => arr.map(v => isFinite(v) ? v : null);
+
+// ── Problem state, options, and URL ──
+// Each page defines: OPTS, genProblem(o, rng), problemTag(pr), statementHTML(pr), buildSteps(pr),
+// drawFinal(pr), verify(pr) → max error, checkText(pr, err), and optionally onOptsChanged(o).
+let PR = null, revealed = 0, STEPS = [];
+function readOpts() {
+  const o = {};
+  for (const d of OPTS) {
+    if (d.kind === 'select') o[d.key] = $(d.id).value;
+    else if (d.kind === 'radio') o[d.key] = document.querySelector(`input[name="${d.id}"]:checked`).value;
+    else o[d.key] = $(d.id).checked ? 1 : 0;
+  }
+  return o;
+}
+function applyURL() {
+  const q = new URLSearchParams(location.search);
+  for (const d of OPTS) {
+    const v = q.get(d.key);
+    if (v === null) continue;
+    if (d.kind === 'select') { if ([...$(d.id).options].some(op => op.value === v)) $(d.id).value = v; }
+    else if (d.kind === 'radio') { const el = document.querySelector(`input[name="${d.id}"][value="${v}"]`); if (el) el.checked = true; }
+    else $(d.id).checked = v === '1';
+  }
+  const p = parseInt(q.get('p'), 10);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+function generate(seed) {
+  const o = readOpts();
+  if (typeof onOptsChanged === 'function') onOptsChanged(o);
+  // Options marked keep (like "include an initial condition") don't change the problem itself
+  const key = OPTS.filter(d => !d.keep).map(d => o[d.key]).join('|') + '|' + seed;
+  PR = genProblem(o, mulberry32(hashStr(key)));
+  PR.seed = seed; PR.o = o;
+  const url = `${location.pathname}?${OPTS.map(d => `${d.key}=${o[d.key]}`).join('&')}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+function render() {
+  $('seed-v').textContent = PR.seed;
+  $('prob-title').textContent = `Problem ${PR.seed}`;
+  $('prob-tag').textContent = problemTag(PR);
+  $('prob-statement').innerHTML = statementHTML(PR);
+  STEPS = buildSteps(PR);
+  const box = $('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `<div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>${s.html}
+        <p class="note" id="check-note"></p></div>${s.plots || ''}`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+function updateStepBar() {
+  STEPS.forEach((s, i) => $(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  const done = revealed >= STEPS.length;
+  $('next-btn').disabled = done; $('next-btn').style.opacity = done ? 0.4 : '';
+  $('all-btn').disabled = done;
+  $('hide-btn').disabled = revealed === 0;
+  $('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (done) {
+    drawFinal(PR);
+    $('check-note').textContent = checkText(PR, verify(PR));
+  }
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  $(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll() { revealed = STEPS.length; updateStepBar(); }
+function hideAll()   { revealed = 0; updateStepBar(); }
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+function copyLink() {
+  const btn = $('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+// Standard "checked against a numerical solution" sentence
+const errText = err => err < 1e-12 ? '1e-12' : err.toExponential(0);
+
+// ═══ Page-specific code ═══════════════════════════════════════════════════════
+const OPTS = [
+  {id:'mode',     key:'mode',  kind:'radio'},
+  {id:'type-sel', key:'type',  kind:'select'},
+  {id:'level',    key:'level', kind:'radio'},
+];
+const DESC = {
+  distinct: 'Every factor is (s − a) to the first power.',
+  repeated: 'A factor (s − a)² or (s − a)³ appears.',
+  complex: 'An irreducible quadratic: complete the square.',
+  mixed: 'One linear factor and one irreducible quadratic.',
+  random: 'Any of the types above.',
+};
+const TNAMES = {distinct:'Distinct linear factors', repeated:'Repeated linear factor', complex:'Irreducible quadratic', mixed:'Linear and quadratic'};
+function onOptsChanged(o) { $('type-desc').textContent = DESC[o.type]; }
+const LET = ['A', 'B', 'C', 'D', 'E', 'F'];
+const FACT = [1, 1, 2, 6];
+
+// ── Integer polynomials in s (index = power) ──
+const ptrim = p => { const q = p.slice(); while (q.length > 1 && q[q.length - 1] === 0) q.pop(); return q; };
+const padd = (a, b) => ptrim(Array.from({length:Math.max(a.length, b.length)}, (_, i) => (a[i] || 0) + (b[i] || 0)));
+const pmul = (a, b) => { const r = Array(a.length + b.length - 1).fill(0); a.forEach((x, i) => b.forEach((y, j) => r[i + j] += x*y)); return ptrim(r); };
+const pscale = (a, k) => ptrim(a.map(x => x*k));
+const pev = (a, s) => a.reduceRight((acc, c) => acc*s + c, 0);
+const pS = a => joinTerms(a.map((c, i) => [c, i === 0 ? '' : i === 1 ? 's' : `s^{${i}}`]).reverse());
+const lin = p => [-p, 1];
+const quadP = (al, be) => [al*al + be*be, -2*al, 1];
+
+// A problem is a list of partial-fraction pieces:
+//   {kind:'real', p, m, A:[A_1..A_m]}        Σ A_k/(s − p)^k  ↔  Σ A_k t^(k−1) e^(pt)/(k−1)!
+//   {kind:'quad', al, be, C, S}               (C(s − α) + Sβ)/((s − α)² + β²)  ↔  e^(αt)(C cos βt + S sin βt)
+const facPoly = pc => pc.kind === 'real' ? Array(pc.m).fill(lin(pc.p)).reduce(pmul, [1]) : quadP(pc.al, pc.be);
+function denPoly(pcs) { return pcs.map(facPoly).reduce(pmul, [1]); }
+function numPoly(pcs) {
+  let N = [0];
+  pcs.forEach((pc, i) => {
+    const others = pcs.filter((_, j) => j !== i).map(facPoly).reduce(pmul, [1]);
+    if (pc.kind === 'real') pc.A.forEach((A, k) => { N = padd(N, pscale(pmul(others, Array(pc.m - k - 1).fill(lin(pc.p)).reduce(pmul, [1])), A)); });
+    else N = padd(N, pmul(others, [pc.S*pc.be - pc.C*pc.al, pc.C]));
+  });
+  return N;
+}
+function fAt(pcs, t) {
+  let v = 0;
+  for (const pc of pcs) {
+    if (pc.kind === 'real') pc.A.forEach((A, k) => v += A*Math.pow(t, k)*Math.exp(pc.p*t)/FACT[k]);
+    else v += Math.exp(pc.al*t)*(pc.C*Math.cos(pc.be*t) + pc.S*Math.sin(pc.be*t));
+  }
+  return v;
+}
+const realFac = (p, k = 1) => { const b = p === 0 ? 's' : `(s ${p < 0 ? '+' : '-'} ${Math.abs(p)})`; return k === 1 ? b : `${b}^{${k}}`; };
+const sqTex = pc => `${pc.al === 0 ? 's^2' : `${realFac(pc.al)}^2`} + ${pc.be*pc.be}`;
+// Denominator written as a product, quadratics expanded
+function denTex(pcs, wrapAlone) {
+  if (pcs.length === 1 && pcs[0].kind === 'quad' && !wrapAlone) return pS(quadP(pcs[0].al, pcs[0].be));
+  return pcs.map(pc => pc.kind === 'real' ? realFac(pc.p, pc.m) : `(${pS(quadP(pc.al, pc.be))})`).join('');
+}
+const tTerm = (pc) => {        // time-domain terms for one piece
+  if (pc.kind === 'real') return pc.A.map((A, k) => [Q(A, FACT[k]), tPow(k) + expT(pc.p)]);
+  const pre = expT(pc.al);
+  return [[pc.C, pre + `\\cos ${trigArg(pc.be)}`], [pc.S, pre + `\\sin ${trigArg(pc.be)}`]];
+};
+// N/D, with a negative constant numerator written as −(|N|/D)
+const frN = (N, den) => N.length === 1 && N[0] < 0 ? `-\\frac{${-N[0]}}{${den}}` : `\\frac{${pS(N)}}{${den}}`;
+const answerTex = pcs => joinTerms(pcs.flatMap(tTerm));
+
+// ── Generation ──
+function genPieces(rng, type, hard, mode) {
+  const R = hard ? 4 : 3, M = hard ? 4 : 3;
+  const distinctPoles = (n, avoid = []) => { const ps = []; while (ps.length < n) { const p = ri(rng, -R, R); if (!ps.includes(p) && !avoid.includes(p)) ps.push(p); } return ps.sort((a, b) => b - a); };
+  const quad = (needAl) => {
+    const al = needAl ? nz(rng, 2) : ri(rng, -2, 2), be = ri(rng, 1, hard ? 4 : 3);
+    let C = ri(rng, -M, M), S = ri(rng, -M, M);
+    if (hard) { C = nz(rng, M); S = nz(rng, M); } else if (!C && !S) C = 1;
+    return {kind:'quad', al, be, C, S};
+  };
+  const even = (k, v) => k === 2 ? 2*v : v;
+  if (mode === 'ivp') return null;
+  if (type === 'distinct') return distinctPoles(hard ? 3 : 2).map(p => ({kind:'real', p, m:1, A:[nz(rng, M)]}));
+  if (type === 'repeated') {
+    if (!hard) { const p = ri(rng, -R, R); return [{kind:'real', p, m:2, A:[nz(rng, M), nz(rng, M)]}]; }
+    if (rng() < 0.35) { const p = ri(rng, -3, 3); return [{kind:'real', p, m:3, A:[ri(rng, -M, M), ri(rng, -M, M), even(2, nz(rng, 2))]}]; }
+    const [p, q] = distinctPoles(2);
+    return [{kind:'real', p, m:2, A:[nz(rng, M), nz(rng, M)]}, {kind:'real', p:q, m:1, A:[nz(rng, M)]}];
+  }
+  if (type === 'complex') return [quad(hard)];
+  const qd = quad(hard), p = ri(rng, -R, R);
+  return [{kind:'real', p, m:1, A:[nz(rng, M)]}, qd];
+}
+
+// IVP: y'' + b y' + c y = K e^(kt) (or 0); the homogeneous pieces carry the constants, the forcing gives one more piece
+function genIVP(rng, type, hard) {
+  const R = hard ? 4 : 3, M = hard ? 3 : 2, lim = hard ? 15 : 10;
+  for (let t = 0; t < 400; t++) {
+    let hom, Pc, forced;
+    if (type === 'distinct') { let r1, r2; do { r1 = ri(rng, -R, R); r2 = ri(rng, -R, R); } while (r1 === r2);
+      hom = [{kind:'real', p:Math.max(r1, r2), m:1, A:[nz(rng, M)]}, {kind:'real', p:Math.min(r1, r2), m:1, A:[nz(rng, M)]}]; forced = hard; }
+    else if (type === 'repeated') { const r = ri(rng, -R, R); hom = [{kind:'real', p:r, m:2, A:[ri(rng, -M, M), nz(rng, M)]}]; forced = hard; }
+    else if (type === 'complex') { hom = [{kind:'quad', al:ri(rng, -2, 2), be:ri(rng, 1, hard ? 4 : 3), C:nz(rng, M), S:ri(rng, -M, M)}]; forced = false; }
+    else { hom = [{kind:'quad', al:ri(rng, -1, 1), be:ri(rng, 1, hard ? 3 : 2), C:ri(rng, -M, M), S:ri(rng, -M, M)}]; forced = true; }
+    const P = denPoly(hom), b = P[1], c = P[0];
+    let pcs = hom, k = null, K = 0;
+    if (forced) {
+      const poles = hom.filter(h => h.kind === 'real').map(h => h.p);
+      do k = ri(rng, -3, 3); while (poles.includes(k));
+      const A = nz(rng, M); K = A*pev(P, k);
+      pcs = [{kind:'real', p:k, m:1, A:[A]}, ...hom];
+    }
+    const h = 1e-6, y0 = Math.round(fAt(pcs, 0)), y1 = Math.round((fAt(pcs, h) - fAt(pcs, -h))/(2*h));
+    if (Math.abs(y0) > lim || Math.abs(y1) > lim || Math.abs(K) > 60) continue;
+    if (type === 'mixed' && hom[0].C === 0 && hom[0].S === 0) continue;   // keep the quadratic factor in Y(s)
+    return {pcs, P, b, c, k, K, y0, y1, hom};
+  }
+  return null;
+}
+
+function genProblem(o, rng) {
+  const hard = o.level === 'hard', type = o.type === 'random' ? pick(rng, ['distinct', 'repeated', 'complex', 'mixed']) : o.type;
+  const pr = {type, hard, mode:o.mode};
+  if (o.mode === 'ivp') {
+    let g = null; while (!g) g = genIVP(rng, type, hard);
+    Object.assign(pr, g);
+  } else {
+    for (let t = 0; t < 200; t++) {
+      pr.pcs = genPieces(rng, type, hard);
+      if (numPoly(pr.pcs).every(v => Math.abs(v) <= (hard ? 80 : 40))) break;
+    }
+  }
+  pr.N = numPoly(pr.pcs); pr.D = denPoly(pr.pcs);
+  return pr;
+}
+
+// ── Display ──
+function problemTag(pr) { return `${pr.mode === 'ivp' ? 'IVP' : 'Inverse transform'} · ${TNAMES[pr.type]} · ${pr.hard ? 'Harder' : 'Easier'}`; }
+const gTex = pr => pr.K === 0 ? '0' : joinTerms([[pr.K, expT(pr.k)]]);
+const eqTex = pr => `${joinTerms([[1, "y''"], [pr.b, "y'"], [pr.c, 'y']])} = ${gTex(pr)}`;
+function statementHTML(pr) {
+  if (pr.mode === 'ivp') return `<p>Use the Laplace transform to solve</p>` + K(`${eqTex(pr)}, \\qquad y(0) = ${pr.y0}, \\quad y'(0) = ${pr.y1}.`);
+  return `<p>Find the inverse Laplace transform of</p>` + K(`F(s) = ${frN(pr.N, `${denTex(pr.pcs)}`)}.`);
+}
+// Partial fraction form with letters, and the letters' values
+function pfForm(pcs) {
+  let li = 0; const parts = [], vals = [], cover = [];
+  pcs.forEach((pc, idx) => {
+    if (pc.kind === 'real') pc.A.forEach((A, k) => {
+      const L = LET[li++]; parts.push(`\\frac{${L}}{${k === 0 && pc.p !== 0 ? realFac(pc.p).slice(1, -1) : realFac(pc.p, k + 1)}}`); vals.push([L, A]);
+      if (k === pc.m - 1) cover.push({L, pc, idx, A});
+    });
+    else { const L1 = LET[li++], L2 = LET[li++]; parts.push(`\\frac{${L1}s + ${L2}}{${pS(quadP(pc.al, pc.be))}}`);
+           vals.push([L1, pc.C], [L2, pc.S*pc.be - pc.C*pc.al]); }
+  });
+  return {tex:parts.join(' + '), vals, cover};
+}
+// N(s) = Σ letter × (rest of the denominator), written with factors
+function identityTex(pcs) {
+  let li = 0; const terms = [];
+  pcs.forEach((pc, i) => {
+    const others = pcs.filter((_, j) => j !== i).map(o => o.kind === 'real' ? realFac(o.p, o.m) : `(${pS(quadP(o.al, o.be))})`);
+    if (pc.kind === 'real') pc.A.forEach((A, k) => { const own = pc.m - k - 1 > 0 ? [realFac(pc.p, pc.m - k - 1)] : []; terms.push(`${LET[li++]}${own.concat(others).join('')}`); });
+    else { terms.push(`(${LET[li]}s + ${LET[li + 1]})${others.join('')}`); li += 2; }
+  });
+  return terms.join(' + ');
+}
+
+function pfSteps(pr, steps, Fname) {
+  const {tex, vals, cover} = pfForm(pr.pcs);
+  steps.push({title:'Partial fraction form', html:K(`${Fname} = ${frN(pr.N, `${denTex(pr.pcs)}`)} = ${tex}`)});
+  let html = `<p>Multiply both sides by the denominator:</p>` + K(`${pS(pr.N)} = ${identityTex(pr.pcs)}`);
+  const lines = cover.map(({L, pc, idx, A}) => {
+    const rest = pr.pcs.filter((_, j) => j !== idx).map(facPoly).reduce(pmul, [1]), rv = pev(rest, pc.p), nv = pev(pr.N, pc.p);
+    return `s = ${pc.p}: &\\quad ${nv} = ${rv === 1 ? L : `${rv < 0 ? `(${rv})` : rv}${L}`} &&\\Rightarrow\\quad ${L} = ${A}`;
+  });
+  if (lines.length) html += `<p>Substitute the roots of the linear factors:</p>` + K(`\\begin{aligned} ${lines.join(' \\\\ ')} \\end{aligned}`);
+  const rest = vals.filter(([L]) => !cover.some(c => c.L === L));
+  if (rest.length) html += `<p>${lines.length ? 'Compare coefficients of powers of s for the rest' : 'Expand and compare coefficients of powers of s'}:</p>` +
+                           K(rest.map(([L, v]) => `${L} = ${v}`).join(', \\quad '));
+  steps.push({title:'Find the constants', html});
+  const qd = pr.pcs.find(pc => pc.kind === 'quad');
+  if (qd) {
+    const Cv = qd.C, Mv = qd.S*qd.be - qd.C*qd.al, al = qd.al, be = qd.be, sq = sqTex(qd);
+    const numer = joinTerms([[Cv, 's'], [Mv, '']]);
+    const split = joinTerms([[Cv, `\\frac{${al === 0 ? 's' : `s ${al < 0 ? '+' : '-'} ${Math.abs(al)}`}}{${sq}}`], [qd.S, `\\frac{${be}}{${sq}}`]]);
+    steps.push({title: qd.al === 0 ? 'Match the cosine and sine transforms' : 'Complete the square', html:
+      (al === 0 ? '' : K(`${pS(quadP(al, be))} = ${sq}`)) +
+      `<p>Split the numerator so the pieces match the cosine and sine transforms (here ${K(`\\alpha = ${al}`, false)}, ${K(`\\beta = ${be}`, false)}):</p>` +
+      K(`\\frac{${numer}}{${sq}} = ${split}`)});
+  }
+}
+
+function buildSteps(pr) {
+  const steps = [];
+  if (pr.mode === 'ivp') {
+    const b = pr.b, c = pr.c, y0 = pr.y0, y1 = pr.y1;
+    const G = pr.K === 0 ? '0' : joinTerms([[pr.K, `\\frac{#}{${realFac(pr.k)}}`]]);
+    const s2 = `\\big(${joinTerms([[1, 's^2Y'], [-y0, 's'], [-y1, '']])}\\big)`;
+    const bp = b === 0 ? '0' : joinTerms([[b, `\\big(${joinTerms([[1, 'sY'], [-y0, '']])}\\big)`]]);
+    steps.push({title:'Transform the equation', html:
+      `<p>Use ${K("\\mathcal{L}\\{y'\\} = sY - y(0)", false)} and ${K("\\mathcal{L}\\{y''\\} = s^2Y - sy(0) - y'(0)", false)}:</p>` +
+      K(`${plusJoin(plusJoin(s2, bp), joinTerms([[c, 'Y']]))} = ${G}`)});
+    const P = pr.P, rhsPoly = ptrim([b*y0 + y1, y0]), zeroIC = rhsPoly.length === 1 && rhsPoly[0] === 0;
+    let Yhtml = K(`(${pS(P)})\\,Y = ${plusJoin(pS(rhsPoly), G)}`);
+    const Kf = joinTerms([[pr.K, `\\frac{#}{${realFac(pr.k)}(${pS(P)})}`]]);
+    if (pr.K !== 0) Yhtml += `<p>Divide by ${K(pS(P), false)}${zeroIC ? '' : ' and combine over a common denominator'}:</p>` +
+      K(`Y(s) = ${zeroIC ? Kf : plusJoin(`\\frac{${pS(rhsPoly)}}{${pS(P)}}`, Kf)} = ${frN(pr.N, `${denTex(pr.pcs)}`)}`);
+    else Yhtml += K(`Y(s) = ${frN(pr.N, `${pS(P)}`)}${pr.hom[0].kind === 'real' ? ` = ${frN(pr.N, `${denTex(pr.pcs)}`)}` : ''}`);
+    steps.push({title:'Solve for Y(s)', html:Yhtml});
+    pfSteps(pr, steps, 'Y(s)');
+  } else pfSteps(pr, steps, 'F(s)');
+
+  const name = pr.mode === 'ivp' ? 'y(t)' : 'f(t)';
+  steps.push({title:'Invert term by term', final:true, html:K(`${name} = ${answerTex(pr.pcs)}`) +
+    `<p class="note">${pr.pcs.some(p => p.kind === 'real' && p.m > 1) ? 'A repeated factor (s − a)ᵏ gives powers of t: 1/(s − a)ⁿ⁺¹ is the transform of tⁿe^(at)/n!. ' : ''}` +
+    `${pr.pcs.some(p => p.kind === 'quad') ? 'The quadratic factor gives the exponentially weighted cosine and sine.' : ''}</p>`,
+    plots:'<div class="plot-box"><div id="final-plot" style="height:300px;"></div></div>'});
+  return steps;
+}
+
+function tWin(pr) {
+  const g = Math.max(...pr.pcs.map(pc => pc.kind === 'real' ? pc.p : pc.al));
+  const osc = pr.pcs.find(pc => pc.kind === 'quad');
+  let T = g > 0 ? Math.min(3, 2.5/g + 0.5) : 5;
+  if (osc) T = Math.max(T, Math.min(8, 2.5*2*Math.PI/osc.be));
+  if (g > 0) T = Math.min(T, 3/g + 0.5);
+  return T;
+}
+function drawFinal(pr) {
+  const T = tWin(pr), n = 400, ts = Array.from({length:n + 1}, (_, i) => T*i/n);
+  const traces = [{x:ts, y:ts.map(t => fAt(pr.pcs, t)), mode:'lines', name: pr.mode === 'ivp' ? 'y(t)' : 'f(t)', line:{color:'#f0a500', width:3}}];
+  if (pr.mode === 'ivp') traces.push({x:[0], y:[pr.y0], mode:'markers', name:`y(0) = ${pr.y0}`, marker:{color:'#f0a500', size:10, line:{color:'white', width:1.5}}});
+  Plotly.react('final-plot', traces, {...BASE, showlegend:true, legend:LEGEND, title:{text: pr.mode === 'ivp' ? 'Solution' : 'Inverse transform', font:{size:13}},
+    xaxis:{title:'t', range:[0, T], ...AX}, yaxis:{title: pr.mode === 'ivp' ? 'y' : 'f', ...AX}}, CFG);
+}
+// (1) numerical Laplace transform of the answer vs N(s)/D(s) at three values of s (Simpson's rule)
+// (2) IVP: Y(s) from the transformed equation equals N/D exactly, and RK4 agrees with y(t)
+function verify(pr) {
+  const sig = Math.max(0, ...pr.pcs.map(pc => pc.kind === 'real' ? pc.p : pc.al));
+  let err = 0;
+  for (const ds of [1, 2, 3.5]) {
+    const s = sig + ds, T = 45/ds, n = 20000, h = T/n;
+    let sum = 0;
+    for (let i = 0; i <= n; i++) { const t = i*h, w = i === 0 || i === n ? 1 : i % 2 ? 4 : 2; sum += w*Math.exp(-s*t)*fAt(pr.pcs, t); }
+    const num = sum*h/3, ex = pev(pr.N, s)/pev(pr.D, s);
+    err = Math.max(err, Math.abs(num - ex)/Math.max(1, Math.abs(ex)));
+  }
+  if (pr.mode === 'ivp') {
+    // Y = ((s + b) y0 + y1)(s − k) + K) / ((s − k) P)   or   ((s + b) y0 + y1) / P
+    const top = ptrim([pr.b*pr.y0 + pr.y1, pr.y0]);
+    const N2 = pr.K ? padd(pmul(top, lin(pr.k)), [pr.K]) : top, D2 = pr.K ? pmul(pr.P, lin(pr.k)) : pr.P;
+    const same = N2.length === pr.N.length && N2.every((v, i) => v === pr.N[i]) && D2.length === pr.D.length && D2.every((v, i) => v === pr.D[i]);
+    if (!same) err = Math.max(err, 1);
+    const f = (t, x) => [x[1], (pr.K ? pr.K*Math.exp(pr.k*t) : 0) - pr.b*x[1] - pr.c*x[0]];
+    const T = tWin(pr), {ts, xs} = rk4(f, 0, [pr.y0, pr.y1], T, 6000);
+    ts.forEach((t, i) => { if (i % 300 === 0) { const ex = fAt(pr.pcs, t); err = Math.max(err, Math.abs(xs[i][0] - ex)/Math.max(1, Math.abs(ex))); } });
+  }
+  return err;
+}
+function checkText(pr, err) {
+  return pr.mode === 'ivp'
+    ? `Checked: y(t) agrees with a numerical (RK4) solution of the IVP, and its numerically computed Laplace transform matches Y(s), to within ${errText(err)}.`
+    : `Checked: the numerically computed Laplace transform of f(t) matches F(s) to within ${errText(err)}.`;
+}
+
+window.addEventListener('load', () => { const p = applyURL(); generate(p || randomSeed()); });
+</script>
+</body>
+</html>

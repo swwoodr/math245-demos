@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Linearization at an Equilibrium</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    .desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35;
+                               overflow-wrap:normal; word-break:normal; hyphens:auto; -webkit-hyphens:auto; }
+    .side-note { font-size:0.78rem; color:var(--muted); line-height:1.5; }
+    .hidden { display:none !important; }
+
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Linearization at an Equilibrium</h1>
+  <p class="demo-eq">$x' = f(x,y),\quad y' = g(x,y), \qquad J = \begin{bmatrix} f_x & f_y \\ g_x & g_y \end{bmatrix}$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+      <div class="ctrl-section">Type of equilibrium</div>
+      <div class="ctrl-row">
+        <select id="type-sel" onchange="onOptions()">
+          <optgroup label="Real eigenvalues">
+            <option value="saddle">Saddle point</option>
+            <option value="sink">Nodal sink</option>
+            <option value="source">Nodal source</option>
+          </optgroup>
+          <optgroup label="Complex eigenvalues">
+            <option value="spiralsink">Spiral sink</option>
+            <option value="spiralsource">Spiral source</option>
+            <option value="center">Center (inconclusive)</option>
+          </optgroup>
+          <optgroup label="Mixed">
+            <option value="random">Surprise me</option>
+          </optgroup>
+        </select>
+        <div class="desc" id="type-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+      <div class="ctrl-section">Problem</div>
+
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="side-note">The link reopens this exact problem, so it can go on a slide or be sent to an instructor.</div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>The method.</strong> Check that $f$ and $g$ are both zero at the point. Compute the four partial
+            derivatives, evaluate them at the equilibrium to get the Jacobian $J$, and find its eigenvalues from
+            $\lambda^2 - (\operatorname{tr} J)\,\lambda + \det J = 0$.
+          </p>
+          <p>
+            <strong>When linearization decides.</strong> If no eigenvalue has zero real part (a hyperbolic equilibrium),
+            the nonlinear system has the same type and stability near the point: saddle, node, or spiral. If the
+            linearization is a center, the nonlinear terms decide, and the equilibrium may be a center or a spiral, stable
+            or unstable. The linearization is inconclusive there.
+          </p>
+          <p>
+            <strong>How problems are made.</strong> Each Jacobian is built as $J = PDP^{-1}$ with an integer matrix $P$,
+            and the nonlinear terms are products like $(x - a)(y - b)$, which vanish to second order at the equilibrium.
+            The phase portrait in the last step shows trajectories of the nonlinear system, computed with RK4.
+          </p>
+          <p>
+            Related demos: <a href="/linearization/" style="color:var(--blue-bright);">Linearization</a> and
+            <a href="/trdet/" style="color:var(--blue-bright);">Trace–Determinant Plane</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ Shared practice-applet framework (same in every practice page) ═══════════
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const $ = id => document.getElementById(id);
+
+// ── Exact fractions (all generated numbers are integers or fractions) ──
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return {n: n/g + 0, d: d/g}; }
+const isQ  = x => typeof x === 'object' && x !== null && 'n' in x;
+const toQ  = x => isQ(x) ? x : Q(x);
+const qadd = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.d + b.n*a.d, a.d*b.d); };
+const qmul = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.n, a.d*b.d); };
+const qval = x => isQ(x) ? x.n/x.d : x;
+const magTex = x => { const q = toQ(x); return q.d === 1 ? String(Math.abs(q.n)) : `\\frac{${Math.abs(q.n)}}{${q.d}}`; };
+const numTex = x => (qval(x) < 0 ? '-' : '') + magTex(x);
+
+// Signed sum written like a textbook from [coefficient, body] pairs.
+//   body ''          → the number itself
+//   body with '#'    → '#' is replaced by |coefficient| (e.g. '\\frac{#}{s}')
+//   body with '@'    → '@' is replaced by |coefficient|, or by nothing when it is 1 (e.g. '\\frac{@e^{t}}{t}')
+//   otherwise        → |coefficient| (omitted when 1) then body; thin space before \cos, \sin, \ln, \sec, \tan, e^
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => qval(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = qval(c), mag = magTex(c), unit = mag === '1';
+    let t;
+    if (!body) t = mag;
+    else if (body.includes('#')) t = body.replace('#', mag);
+    else if (body.includes('@')) t = body.replace('@', unit ? '' : mag);
+    else t = (unit ? '' : mag + (/^(\\cos|\\sin|\\ln|\\sec|\\tan|\\cot|\\csc|\\arctan|e\^)/.test(body) ? '\\,' : '')) + body;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + t;
+  }).join('');
+}
+// "a + b" where b may start with a minus sign
+const plusJoin = (a, b) => b === '0' ? a : a === '0' ? b : b.startsWith('-') ? `${a} - ${b.slice(1)}` : `${a} + ${b}`;
+const expT = k => { const v = qval(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : numTex(k)}t}`; };
+const tPow = n => n === 0 ? '' : n === 1 ? 't' : `t^{${n}}`;
+const trigArg = w => w === 1 ? 't' : `${w}t`;
+const linF = (v, n) => n === 0 ? v : `(${v} ${n > 0 ? '-' : '+'} ${Math.abs(n)})`;     // (s - 2), (r + 3), s
+const K = (s, display = true) => katex.renderToString(s, {...KX, displayMode:display});
+
+// ── Seeded random numbers: the problem number plus the options always give the same problem ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ri   = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const nz   = (rng, m) => { let v; do v = ri(rng, -m, m); while (v === 0); return v; };
+
+// Classic RK4 for a first-order system x' = f(t, x)
+function rk4(f, t0, x0, t1, n) {
+  const h = (t1 - t0)/n, ts = [t0], xs = [x0.slice()];
+  let t = t0, x = x0.slice();
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, x), k2 = f(t + h/2, x.map((v, j) => v + h/2*k1[j]));
+    const k3 = f(t + h/2, x.map((v, j) => v + h/2*k2[j])), k4 = f(t + h, x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])); t += h;
+    ts.push(t); xs.push(x.slice());
+  }
+  return {ts, xs};
+}
+const clean = arr => arr.map(v => isFinite(v) ? v : null);
+
+// ── Problem state, options, and URL ──
+// Each page defines: OPTS, genProblem(o, rng), problemTag(pr), statementHTML(pr), buildSteps(pr),
+// drawFinal(pr), verify(pr) → max error, checkText(pr, err), and optionally onOptsChanged(o).
+let PR = null, revealed = 0, STEPS = [];
+function readOpts() {
+  const o = {};
+  for (const d of OPTS) {
+    if (d.kind === 'select') o[d.key] = $(d.id).value;
+    else if (d.kind === 'radio') o[d.key] = document.querySelector(`input[name="${d.id}"]:checked`).value;
+    else o[d.key] = $(d.id).checked ? 1 : 0;
+  }
+  return o;
+}
+function applyURL() {
+  const q = new URLSearchParams(location.search);
+  for (const d of OPTS) {
+    const v = q.get(d.key);
+    if (v === null) continue;
+    if (d.kind === 'select') { if ([...$(d.id).options].some(op => op.value === v)) $(d.id).value = v; }
+    else if (d.kind === 'radio') { const el = document.querySelector(`input[name="${d.id}"][value="${v}"]`); if (el) el.checked = true; }
+    else $(d.id).checked = v === '1';
+  }
+  const p = parseInt(q.get('p'), 10);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+function generate(seed) {
+  const o = readOpts();
+  if (typeof onOptsChanged === 'function') onOptsChanged(o);
+  // Options marked keep (like "include an initial condition") don't change the problem itself
+  const key = OPTS.filter(d => !d.keep).map(d => o[d.key]).join('|') + '|' + seed;
+  PR = genProblem(o, mulberry32(hashStr(key)));
+  PR.seed = seed; PR.o = o;
+  const url = `${location.pathname}?${OPTS.map(d => `${d.key}=${o[d.key]}`).join('&')}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+function render() {
+  $('seed-v').textContent = PR.seed;
+  $('prob-title').textContent = `Problem ${PR.seed}`;
+  $('prob-tag').textContent = problemTag(PR);
+  $('prob-statement').innerHTML = statementHTML(PR);
+  STEPS = buildSteps(PR);
+  const box = $('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `<div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>${s.html}
+        <p class="note" id="check-note"></p></div>${s.plots || ''}`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+function updateStepBar() {
+  STEPS.forEach((s, i) => $(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  const done = revealed >= STEPS.length;
+  $('next-btn').disabled = done; $('next-btn').style.opacity = done ? 0.4 : '';
+  $('all-btn').disabled = done;
+  $('hide-btn').disabled = revealed === 0;
+  $('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (done) {
+    drawFinal(PR);
+    $('check-note').textContent = checkText(PR, verify(PR));
+  }
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  $(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll() { revealed = STEPS.length; updateStepBar(); }
+function hideAll()   { revealed = 0; updateStepBar(); }
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+function copyLink() {
+  const btn = $('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+// Standard "checked against a numerical solution" sentence
+const errText = err => err < 1e-12 ? '1e-12' : err.toExponential(0);
+
+// ═══ Page-specific code ═══════════════════════════════════════════════════════
+const OPTS = [
+  {id:'type-sel', key:'type',  kind:'select'},
+  {id:'level',    key:'level', kind:'radio'},
+];
+const DESC = {
+  saddle: 'Real eigenvalues of opposite signs.',
+  sink: 'Two different negative eigenvalues.',
+  source: 'Two different positive eigenvalues.',
+  spiralsink: 'Complex eigenvalues with negative real part.',
+  spiralsource: 'Complex eigenvalues with positive real part.',
+  center: 'Purely imaginary eigenvalues: the linearization does not decide.',
+  random: 'Any of the types above. Classifying it is part of the problem.',
+};
+const TYPES = ['saddle', 'sink', 'source', 'spiralsink', 'spiralsource', 'center'];
+function onOptsChanged(o) { $('type-desc').textContent = DESC[o.type]; }
+
+// Integer matrix helpers
+const mm = (A, B) => [[A[0][0]*B[0][0] + A[0][1]*B[1][0], A[0][0]*B[0][1] + A[0][1]*B[1][1]],
+                      [A[1][0]*B[0][0] + A[1][1]*B[1][0], A[1][0]*B[0][1] + A[1][1]*B[1][1]]];
+function randomP(rng, hard) {
+  let P = [[1, 0], [0, 1]];
+  const n = ri(rng, 1, hard ? 3 : 2), M = hard ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    const k = nz(rng, M);
+    P = mm(P, rng() < 0.5 ? [[1, k], [0, 1]] : [[1, 0], [k, 1]]);
+  }
+  if (rng() < 0.3) P = mm(P, [[0, 1], [1, 0]]);
+  return P;
+}
+const inv2 = P => { const d = P[0][0]*P[1][1] - P[0][1]*P[1][0]; return [[d*P[1][1], -d*P[0][1]], [-d*P[1][0], d*P[0][0]]]; };
+
+// Monomial coefficients: [1, x, y, x^2, xy, y^2]
+const MONO = ['', 'x', 'y', 'x^2', 'xy', 'y^2'];
+function polyTex(c) {
+  const order = [1, 2, 3, 4, 5, 0];
+  return joinTerms(order.map(i => [c[i], MONO[i]]));
+}
+const polyAt = (c, x, y) => c[0] + c[1]*x + c[2]*y + c[3]*x*x + c[4]*x*y + c[5]*y*y;
+// Partial derivatives as polynomials (degree ≤ 1): [1, x, y]
+const dX = c => [c[1], 2*c[3], c[4]], dY = c => [c[2], c[4], 2*c[5]];
+const linTex = d => joinTerms([[d[1], 'x'], [d[2], 'y'], [d[0], '']]);
+const linAt = (d, x, y) => d[0] + d[1]*x + d[2]*y;
+
+function pickJ(rng, type, hard) {
+  const R = hard ? 5 : 3, lim = hard ? 12 : 8;
+  for (let tries = 0; tries < 500; tries++) {
+    let D, ev;
+    if (type === 'saddle') { const a = ri(rng, 1, R), b = ri(rng, 1, R); D = [[-a, 0], [0, b]]; ev = {kind:'real', l1:-a, l2:b}; }
+    else if (type === 'sink' || type === 'source') {
+      let a = ri(rng, 1, R), b = ri(rng, 1, R); if (a === b) continue; if (a > b) [a, b] = [b, a];
+      const s = type === 'sink' ? -1 : 1; D = [[s*a, 0], [0, s*b]]; ev = {kind:'real', l1:s === -1 ? -b : a, l2:s === -1 ? -a : b};
+    } else {
+      const al = type === 'center' ? 0 : (type === 'spiralsink' ? -1 : 1)*ri(rng, 1, hard ? 3 : 2), be = ri(rng, 1, hard ? 4 : 3);
+      D = [[al, be], [-be, al]]; ev = {kind:'cx', al, be};
+    }
+    const P = randomP(rng, hard), J = mm(mm(P, D), inv2(P));
+    if (J.flat().some(v => Math.abs(v) > lim)) continue;
+    if (hard && (J[0][1] === 0 || J[1][0] === 0)) continue;
+    return {J, ev};
+  }
+  return type.includes('spiral') || type === 'center' ? {J:[[0, 2], [-2, 0]], ev:{kind:'cx', al:0, be:2}} : {J:[[-1, 0], [0, 2]], ev:{kind:'real', l1:-1, l2:2}};
+}
+
+function genProblem(o, rng) {
+  const hard = o.level === 'hard', type = o.type === 'random' ? pick(rng, TYPES) : o.type;
+  const {J, ev} = pickJ(rng, type, hard);
+  const E = hard ? 3 : 2, a = ri(rng, -E, E), b = ri(rng, -E, E);
+  // f = J11 (x − a) + J12 (y − b) + Σ k·Q,  Q ∈ {(x − a)², (x − a)(y − b), (y − b)²}
+  const quad = q => q === 0 ? [a*a, -2*a, 0, 1, 0, 0] : q === 1 ? [a*b, -b, -a, 0, 1, 0] : [b*b, 0, -2*b, 0, 0, 1];
+  const build = (j1, j2) => {
+    for (let t = 0; t < 100; t++) {
+      const c = [-j1*a - j2*b, j1, j2, 0, 0, 0], nq = hard ? 2 : 1, used = new Set();
+      for (let i = 0; i < nq; i++) {
+        let q; do q = ri(rng, 0, 2); while (used.has(q)); used.add(q);
+        const k = nz(rng, hard ? 2 : 1), Qc = quad(q);
+        for (let m = 0; m < 6; m++) c[m] += k*Qc[m];
+      }
+      if (c[3] || c[4] || c[5]) if (c.every(v => Math.abs(v) <= (hard ? 20 : 12))) return c;
+    }
+    const c = [-j1*a - j2*b, j1, j2, 0, 0, 0], Qc = quad(1); for (let m = 0; m < 6; m++) c[m] += Qc[m]; return c;
+  };
+  const f = build(J[0][0], J[0][1]), g = build(J[1][0], J[1][1]);
+  return {type, hard, J, ev, a, b, f, g};
+}
+
+const NAMES = {saddle:'Saddle point', sink:'Nodal sink', source:'Nodal source', spiralsink:'Spiral sink', spiralsource:'Spiral source', center:'Center'};
+function problemTag(pr) { return pr.o.type === 'random' ? `Surprise · ${pr.hard ? 'Harder' : 'Easier'}` : `${NAMES[pr.type]} · ${pr.hard ? 'Harder' : 'Easier'}`; }
+function statementHTML(pr) {
+  return `<p>Show that ${K(`(${pr.a}, ${pr.b})`, false)} is an equilibrium of the system below, find the Jacobian there, and classify the equilibrium. What does linearization tell you about the nonlinear system near this point?</p>` +
+    K(`\\begin{aligned} x' &= ${polyTex(pr.f)} \\\\ y' &= ${polyTex(pr.g)} \\end{aligned}`);
+}
+const shiftV = (v, c) => c === 0 ? v : `${v} ${c < 0 ? '+' : '-'} ${Math.abs(c)}`;
+const mat = M => `\\begin{bmatrix} ${M[0][0]} & ${M[0][1]} \\\\ ${M[1][0]} & ${M[1][1]} \\end{bmatrix}`;
+// Value of each term at the point, e.g. f(1, −2) = 3 + 2 − 4 − 1 = 0
+function substTex(c, a, b) {
+  const vals = [1, 2, 3, 4, 5, 0].map(i => c[i]*[1, a, b, a*a, a*b, b*b][i]).filter(v => v !== 0);
+  return vals.length ? `${joinTerms(vals.map(v => [v, '']))} = 0` : '0';
+}
+
+function buildSteps(pr) {
+  const steps = [], {a, b, J, ev} = pr;
+  steps.push({title:'Check the equilibrium', html:
+    `<p>Substitute ${K(`x = ${a}`, false)}, ${K(`y = ${b}`, false)}:</p>` +
+    K(`\\begin{aligned} f(${a}, ${b}) &= ${substTex(pr.f, a, b)} \\\\ g(${a}, ${b}) &= ${substTex(pr.g, a, b)} \\end{aligned}`)});
+  const fx = dX(pr.f), fy = dY(pr.f), gx = dX(pr.g), gy = dY(pr.g);
+  steps.push({title:'Jacobian matrix', html:
+    K(`J(x, y) = \\begin{bmatrix} f_x & f_y \\\\ g_x & g_y \\end{bmatrix} = \\begin{bmatrix} ${linTex(fx)} & ${linTex(fy)} \\\\ ${linTex(gx)} & ${linTex(gy)} \\end{bmatrix}`)});
+  steps.push({title:'Evaluate at the equilibrium', html:K(`J(${a}, ${b}) = ${mat(J)}`) +
+    `<p class="note">Near ${K(`(${a}, ${b})`, false)}, with ${K(`u = ${shiftV('x', a)}`, false)} and ${K(`v = ${shiftV('y', b)}`, false)}, the linearized system is ${K(`\\begin{bmatrix} u \\\\ v \\end{bmatrix}' = J \\begin{bmatrix} u \\\\ v \\end{bmatrix}`, false)}.</p>`});
+  const T = J[0][0] + J[1][1], Dt = J[0][0]*J[1][1] - J[0][1]*J[1][0];
+  let roots;
+  if (ev.kind === 'real') {
+    const f1 = linF('\\lambda', ev.l1), f2 = linF('\\lambda', ev.l2);
+    roots = K(`${f1}${f2} = 0 \\quad\\Rightarrow\\quad \\lambda_1 = ${ev.l1}, \\quad \\lambda_2 = ${ev.l2}`);
+  } else {
+    const sq = ev.al === 0 ? '\\lambda^2' : `${linF('\\lambda', ev.al)}^2`;
+    roots = K(`${sq} + ${ev.be*ev.be} = 0 \\quad\\Rightarrow\\quad \\lambda = ${ev.al === 0 ? '' : ev.al} \\pm ${ev.be === 1 ? '' : ev.be}i`);
+  }
+  steps.push({title:'Eigenvalues', html:
+    `<p>${K(`\\operatorname{tr} J = ${T}`, false)}, ${K(`\\det J = ${Dt}`, false)}:</p>` +
+    K(`${joinTerms([[1, '\\lambda^2'], [-T, '\\lambda'], [Dt, '']])} = 0`) + roots});
+
+  steps.push({title:'Classify', final:true, html:
+    `<div class="metrics-row cols-3">
+       <div class="metric"><div class="metric-label">Linearization</div><div class="metric-value plain">${NAMES[pr.type]}</div></div>
+       <div class="metric"><div class="metric-label">Stability</div><div class="metric-value plain">${stability(pr)}</div></div>
+       <div class="metric"><div class="metric-label">Nonlinear system</div><div class="metric-value plain">${pr.type === 'center' ? 'Inconclusive' : 'Same type'}</div></div>
+     </div><p class="note">${conclusion(pr)}</p>`,
+    plots:'<div class="plot-box"><div id="final-plot" style="height:380px;"></div></div>'});
+  return steps;
+}
+function stability(pr) {
+  return {saddle:'Unstable', sink:'Asymptotically stable', source:'Unstable', spiralsink:'Asymptotically stable', spiralsource:'Unstable', center:'Undetermined'}[pr.type];
+}
+const mn = v => String(v).replace('-', '−');
+function conclusion(pr) {
+  const pt = `(${pr.a}, ${pr.b})`, J = pr.J;
+  const turn = pr.ev.kind === 'cx' ? ` Trajectories turn ${J[1][0] > 0 ? 'counterclockwise' : 'clockwise'}: a displacement in the +x direction gives velocity (${mn(J[0][0])}, ${mn(J[1][0])}), and J₂₁ = ${mn(J[1][0])} is ${J[1][0] > 0 ? 'positive' : 'negative'}.` : '';
+  if (pr.type === 'center')
+    return `The eigenvalues are purely imaginary, so ${pt} is not hyperbolic. The linearization predicts a center, but the nonlinear terms can turn it into a spiral sink or spiral source, so linearization is inconclusive here.${turn}`;
+  return `No eigenvalue has zero real part, so ${pt} is hyperbolic and the nonlinear system has the same type near it: a ${NAMES[pr.type].toLowerCase()}, ${stability(pr).toLowerCase()}.${turn}`;
+}
+
+const field = pr => (t, z) => [polyAt(pr.f, z[0], z[1]), polyAt(pr.g, z[0], z[1])];
+function drawFinal(pr) {
+  const W = pr.hard ? 1.2 : 1, {a, b} = pr, F = field(pr), traces = [];
+  const sp = Math.max(...pr.J.flat().map(Math.abs), 1), Tm = 4/sp;
+  const inWin = z => Math.abs(z[0] - a) < 1.6*W && Math.abs(z[1] - b) < 1.6*W;
+  const seeds = [];
+  for (let k = 0; k < 10; k++) seeds.push([0.45, 2*Math.PI*k/10 + 0.2], [1.35, 2*Math.PI*k/10 + 0.5]);
+  for (const [rad, th] of seeds) {
+    const z0 = [a + rad*W*Math.cos(th), b + rad*W*Math.sin(th)];
+    for (const dir of [1, -1]) {
+      const {xs} = rk4((t, z) => F(t, z).map(v => dir*v), 0, z0, Tm, 400);
+      const pts = []; for (const z of xs) { if (!inWin(z) || !isFinite(z[0])) break; pts.push(z); }
+      if (dir === -1) pts.reverse();
+      traces.push({x:pts.map(z => z[0]), y:pts.map(z => z[1]), mode:'lines', hoverinfo:'skip', showlegend:false,
+                   line:{color:'#4d9fff', width:1.4}, _dir:dir});
+    }
+  }
+  // arrowheads: one per forward trajectory at its midpoint
+  const arrows = [];
+  traces.filter(t => t._dir === 1 && t.x.length > 8).forEach(t => {
+    const i = Math.floor(t.x.length/3);
+    arrows.push({x:[t.x[i - 1], t.x[i]], y:[t.y[i - 1], t.y[i]], mode:'markers', hoverinfo:'skip', showlegend:false,
+                 marker:{symbol:'arrow', size:[0, 10], color:'#4d9fff', angleref:'previous'}});
+  });
+  traces.forEach(t => delete t._dir);
+  traces.push(...arrows);
+  traces.push({x:[a], y:[b], mode:'markers', name:`(${a}, ${b})`, marker:{color:'#f0a500', size:11, line:{color:'white', width:1.5}}});
+  Plotly.react('final-plot', traces, {...BASE, showlegend:true, legend:LEGEND, title:{text:'Nonlinear system near the equilibrium', font:{size:13}},
+    xaxis:{title:'x', range:[a - 1.6*W, a + 1.6*W], ...AX}, yaxis:{title:'y', range:[b - 1.6*W, b + 1.6*W], scaleanchor:'x', scaleratio:1, ...AX}}, CFG);
+}
+// Exact: f, g vanish; symbolic Jacobian at the point equals J; char-poly roots match. Numeric: finite-difference Jacobian.
+function verify(pr) {
+  const {a, b, J, ev} = pr, h = 1e-5;
+  let err = Math.abs(polyAt(pr.f, a, b)) + Math.abs(polyAt(pr.g, a, b));
+  const Js = [[linAt(dX(pr.f), a, b), linAt(dY(pr.f), a, b)], [linAt(dX(pr.g), a, b), linAt(dY(pr.g), a, b)]];
+  const Jn = [[(polyAt(pr.f, a + h, b) - polyAt(pr.f, a - h, b))/(2*h), (polyAt(pr.f, a, b + h) - polyAt(pr.f, a, b - h))/(2*h)],
+              [(polyAt(pr.g, a + h, b) - polyAt(pr.g, a - h, b))/(2*h), (polyAt(pr.g, a, b + h) - polyAt(pr.g, a, b - h))/(2*h)]];
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) err = Math.max(err, Math.abs(Js[i][j] - J[i][j]), Math.abs(Jn[i][j] - J[i][j]));
+  const T = J[0][0] + J[1][1], D = J[0][0]*J[1][1] - J[0][1]*J[1][0];
+  if (ev.kind === 'real') err = Math.max(err, Math.abs(ev.l1 + ev.l2 - T), Math.abs(ev.l1*ev.l2 - D), ev.l1 === ev.l2 ? 1 : 0);
+  else err = Math.max(err, Math.abs(2*ev.al - T), Math.abs(ev.al*ev.al + ev.be*ev.be - D), ev.be > 0 ? 0 : 1);
+  const typeOK = {saddle: ev.kind === 'real' && ev.l1*ev.l2 < 0, sink: ev.kind === 'real' && ev.l1 < 0 && ev.l2 < 0,
+    source: ev.kind === 'real' && ev.l1 > 0 && ev.l2 > 0, spiralsink: ev.kind === 'cx' && ev.al < 0,
+    spiralsource: ev.kind === 'cx' && ev.al > 0, center: ev.kind === 'cx' && ev.al === 0}[pr.type];
+  return typeOK ? err : 1;
+}
+function checkText(pr, err) {
+  return `Checked: f and g vanish at the point, and the Jacobian agrees with a numerical (finite-difference) Jacobian to within ${errText(err)}.`;
+}
+
+window.addEventListener('load', () => { const p = applyURL(); generate(p || randomSeed()); });
+</script>
+</body>
+</html>

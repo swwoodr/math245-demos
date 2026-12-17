@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Linear First-Order Equations</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    .desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35;
+                               overflow-wrap:normal; word-break:normal; hyphens:auto; -webkit-hyphens:auto; }
+    .side-note { font-size:0.78rem; color:var(--muted); line-height:1.5; }
+    .hidden { display:none !important; }
+
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Linear First-Order Equations</h1>
+  <p class="demo-eq">$y' + p(t)\,y = q(t), \qquad \mu(t) = e^{\int p(t)\,dt}, \qquad \big(\mu y\big)' = \mu\,q$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+      <div class="ctrl-section">Type of equation</div>
+      <div class="ctrl-row">
+        <select id="type-sel" onchange="onOptions()">
+          <option value="cc">Constant p, constant q</option>
+          <option value="ce">Constant p, exponential q</option>
+          <option value="pw">p(t) = k/t</option>
+          <option value="gs">p(t) = 2at</option>
+          <option value="random">Surprise me</option>
+        </select>
+        <div class="desc" id="type-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+      <div class="ctrl-section">Problem</div>
+      <div class="ctrl-row">
+        <label class="radio-option"><input type="checkbox" id="ic-chk" checked onchange="onOptions(true)"> Include an initial condition</label>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="side-note">The link reopens this exact problem, so it can go on a slide or be sent to an instructor.</div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>The method.</strong> Put the equation in the form $y' + p(t)\,y = q(t)$, multiply by
+            $\mu(t) = e^{\int p\,dt}$, and recognize the left side as $\big(\mu y\big)'$ (product rule). Integrate both
+            sides, then divide by $\mu$.
+          </p>
+          <p>
+            <strong>Any antiderivative works for μ.</strong> Leave out the constant of integration in $\int p\,dt$; it only
+            multiplies $\mu$ by a constant. The constant $C$ that matters appears when you integrate $\mu q$.
+          </p>
+          <p>
+            <strong>Check your answer</strong> by substituting it back into the equation and, for an initial value
+            problem, by evaluating it at the initial time. Every solution shown here is also checked against a numerical
+            solution of the equation.
+          </p>
+          <p>
+            Related demos: <a href="/mixing/" style="color:var(--blue-bright);">Mixing / Tank Problem</a> and
+            <a href="/cooling/" style="color:var(--blue-bright);">Newton's Cooling</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ Shared practice-applet framework (same in every practice page) ═══════════
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const $ = id => document.getElementById(id);
+
+// ── Exact fractions (all generated numbers are integers or fractions) ──
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return {n: n/g + 0, d: d/g}; }
+const isQ  = x => typeof x === 'object' && x !== null && 'n' in x;
+const toQ  = x => isQ(x) ? x : Q(x);
+const qadd = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.d + b.n*a.d, a.d*b.d); };
+const qmul = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.n, a.d*b.d); };
+const qval = x => isQ(x) ? x.n/x.d : x;
+const magTex = x => { const q = toQ(x); return q.d === 1 ? String(Math.abs(q.n)) : `\\frac{${Math.abs(q.n)}}{${q.d}}`; };
+const numTex = x => (qval(x) < 0 ? '-' : '') + magTex(x);
+
+// Signed sum written like a textbook from [coefficient, body] pairs.
+//   body ''          → the number itself
+//   body with '#'    → '#' is replaced by |coefficient| (e.g. '\\frac{#}{s}')
+//   body with '@'    → '@' is replaced by |coefficient|, or by nothing when it is 1 (e.g. '\\frac{@e^{t}}{t}')
+//   otherwise        → |coefficient| (omitted when 1) then body; thin space before \cos, \sin, \ln, \sec, \tan, e^
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => qval(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = qval(c), mag = magTex(c), unit = mag === '1';
+    let t;
+    if (!body) t = mag;
+    else if (body.includes('#')) t = body.replace('#', mag);
+    else if (body.includes('@')) t = body.replace('@', unit ? '' : mag);
+    else t = (unit ? '' : mag + (/^(\\cos|\\sin|\\ln|\\sec|\\tan|\\cot|\\csc|\\arctan|e\^)/.test(body) ? '\\,' : '')) + body;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + t;
+  }).join('');
+}
+// "a + b" where b may start with a minus sign
+const plusJoin = (a, b) => b === '0' ? a : a === '0' ? b : b.startsWith('-') ? `${a} - ${b.slice(1)}` : `${a} + ${b}`;
+const expT = k => { const v = qval(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : numTex(k)}t}`; };
+const tPow = n => n === 0 ? '' : n === 1 ? 't' : `t^{${n}}`;
+const trigArg = w => w === 1 ? 't' : `${w}t`;
+const linF = (v, n) => n === 0 ? v : `(${v} ${n > 0 ? '-' : '+'} ${Math.abs(n)})`;     // (s - 2), (r + 3), s
+const K = (s, display = true) => katex.renderToString(s, {...KX, displayMode:display});
+
+// ── Seeded random numbers: the problem number plus the options always give the same problem ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ri   = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const nz   = (rng, m) => { let v; do v = ri(rng, -m, m); while (v === 0); return v; };
+
+// Classic RK4 for a first-order system x' = f(t, x)
+function rk4(f, t0, x0, t1, n) {
+  const h = (t1 - t0)/n, ts = [t0], xs = [x0.slice()];
+  let t = t0, x = x0.slice();
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, x), k2 = f(t + h/2, x.map((v, j) => v + h/2*k1[j]));
+    const k3 = f(t + h/2, x.map((v, j) => v + h/2*k2[j])), k4 = f(t + h, x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])); t += h;
+    ts.push(t); xs.push(x.slice());
+  }
+  return {ts, xs};
+}
+const clean = arr => arr.map(v => isFinite(v) ? v : null);
+
+// ── Problem state, options, and URL ──
+// Each page defines: OPTS, genProblem(o, rng), problemTag(pr), statementHTML(pr), buildSteps(pr),
+// drawFinal(pr), verify(pr) → max error, checkText(pr, err), and optionally onOptsChanged(o).
+let PR = null, revealed = 0, STEPS = [];
+function readOpts() {
+  const o = {};
+  for (const d of OPTS) {
+    if (d.kind === 'select') o[d.key] = $(d.id).value;
+    else if (d.kind === 'radio') o[d.key] = document.querySelector(`input[name="${d.id}"]:checked`).value;
+    else o[d.key] = $(d.id).checked ? 1 : 0;
+  }
+  return o;
+}
+function applyURL() {
+  const q = new URLSearchParams(location.search);
+  for (const d of OPTS) {
+    const v = q.get(d.key);
+    if (v === null) continue;
+    if (d.kind === 'select') { if ([...$(d.id).options].some(op => op.value === v)) $(d.id).value = v; }
+    else if (d.kind === 'radio') { const el = document.querySelector(`input[name="${d.id}"][value="${v}"]`); if (el) el.checked = true; }
+    else $(d.id).checked = v === '1';
+  }
+  const p = parseInt(q.get('p'), 10);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+function generate(seed) {
+  const o = readOpts();
+  if (typeof onOptsChanged === 'function') onOptsChanged(o);
+  // Options marked keep (like "include an initial condition") don't change the problem itself
+  const key = OPTS.filter(d => !d.keep).map(d => o[d.key]).join('|') + '|' + seed;
+  PR = genProblem(o, mulberry32(hashStr(key)));
+  PR.seed = seed; PR.o = o;
+  const url = `${location.pathname}?${OPTS.map(d => `${d.key}=${o[d.key]}`).join('&')}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+function render() {
+  $('seed-v').textContent = PR.seed;
+  $('prob-title').textContent = `Problem ${PR.seed}`;
+  $('prob-tag').textContent = problemTag(PR);
+  $('prob-statement').innerHTML = statementHTML(PR);
+  STEPS = buildSteps(PR);
+  const box = $('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `<div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>${s.html}
+        <p class="note" id="check-note"></p></div>${s.plots || ''}`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+function updateStepBar() {
+  STEPS.forEach((s, i) => $(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  const done = revealed >= STEPS.length;
+  $('next-btn').disabled = done; $('next-btn').style.opacity = done ? 0.4 : '';
+  $('all-btn').disabled = done;
+  $('hide-btn').disabled = revealed === 0;
+  $('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (done) {
+    drawFinal(PR);
+    $('check-note').textContent = checkText(PR, verify(PR));
+  }
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  $(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll() { revealed = STEPS.length; updateStepBar(); }
+function hideAll()   { revealed = 0; updateStepBar(); }
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+function copyLink() {
+  const btn = $('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+// Standard "checked against a numerical solution" sentence
+const errText = err => err < 1e-12 ? '1e-12' : err.toExponential(0);
+
+// ═══ Page-specific code ═══════════════════════════════════════════════════════
+const OPTS = [
+  {id:'type-sel', key:'type',  kind:'select'},
+  {id:'level',    key:'level', kind:'radio'},
+  {id:'ic-chk',   key:'ic',    kind:'check', keep:true},
+];
+const DESC = {
+  cc: 'y′ + ay = b with constants a and b.',
+  ce: 'y′ + ay = b·e^(kt): the integrating factor is e^(at).',
+  pw: 't·y′ + ky = c·tᵐ for t > 0: the integrating factor is a power of t.',
+  gs: 'y′ + 2at·y = q(t): the integrating factor is e^(at²).',
+  random: 'Any of the types above.',
+};
+const NAMES = {cc:'Constant p, constant q', ce:'Constant p, exponential q', pw:'p(t) = k/t', gs:'p(t) = 2at'};
+function onOptsChanged(o) { $('type-desc').textContent = DESC[o.type]; }
+
+const gExp = a => `e^{${a === 1 ? '' : a === -1 ? '-' : a}t^2}`;               // e^{t^2}, e^{-2t^2}
+// t^n with negative powers written as fractions; '#' takes the coefficient
+const tPowQ = n => n >= 0 ? tPow(n) : `\\frac{#}{${tPow(-n)}}`;
+const lnCoef = k => k === 1 ? '\\ln t' : k === -1 ? '-\\ln t' : `${k}\\ln t`;
+
+function genProblem(o, rng) {
+  const hard = o.level === 'hard', R = hard ? 5 : 3, M = hard ? 6 : 4;
+  const type = o.type === 'random' ? pick(rng, ['cc', 'ce', 'pw', 'gs']) : o.type;
+  const pr = {type, hard, C:nz(rng, M)};
+  if (type === 'cc') {
+    pr.a = nz(rng, R); pr.E = nz(rng, M); pr.b = pr.a*pr.E;
+    pr.form = hard ? pick(rng, ['std', 'mult', 'solved']) : 'std'; pr.m = ri(rng, 2, 3); pr.t0 = 0;
+    pr.p = () => pr.a; pr.q = () => pr.b;
+    pr.y = (t, C) => pr.E + C*Math.exp(-pr.a*t);
+    pr.y0 = pr.E + pr.C;
+  } else if (type === 'ce') {
+    pr.a = nz(rng, R); do pr.k = nz(rng, 3); while (pr.k === -pr.a);
+    pr.B = nz(rng, M); pr.b = pr.B*(pr.a + pr.k);
+    pr.form = hard ? pick(rng, ['std', 'solved']) : 'std'; pr.t0 = 0;
+    pr.p = () => pr.a; pr.q = t => pr.b*Math.exp(pr.k*t);
+    pr.y = (t, C) => pr.B*Math.exp(pr.k*t) + C*Math.exp(-pr.a*t);
+    pr.y0 = pr.B + pr.C;
+  } else if (type === 'pw') {
+    do { pr.k = hard ? pick(rng, [1, 2, 3, 4, -1, -2]) : ri(rng, 1, 3); pr.m = ri(rng, 0, hard ? 3 : 2); } while (pr.m + pr.k === 0);
+    pr.B = nz(rng, M); pr.c = pr.B*(pr.m + pr.k); pr.t0 = 1;
+    pr.p = t => pr.k/t; pr.q = t => pr.c*Math.pow(t, pr.m - 1);
+    pr.y = (t, C) => pr.B*Math.pow(t, pr.m) + C*Math.pow(t, -pr.k);
+    pr.y0 = pr.B + pr.C;
+  } else {
+    pr.a = hard ? pick(rng, [1, 2, 3]) : 1; pr.sub = pick(rng, ['const', 'gauss']); pr.B = nz(rng, M); pr.t0 = 0;
+    pr.p = t => 2*pr.a*t;
+    if (pr.sub === 'const') {
+      pr.q = t => 2*pr.a*pr.B*t; pr.y = (t, C) => pr.B + C*Math.exp(-pr.a*t*t); pr.y0 = pr.B + pr.C;
+    } else {
+      pr.q = t => 2*pr.B*t*Math.exp(-pr.a*t*t); pr.y = (t, C) => (pr.B*t*t + C)*Math.exp(-pr.a*t*t); pr.y0 = pr.C;
+    }
+  }
+  return pr;
+}
+
+// The equation as the problem states it, and in standard form
+function eqTex(pr) {
+  const L = joinTerms([[1, "y'"], [pr.a, 'y']]);
+  if (pr.type === 'cc') {
+    if (pr.form === 'mult') return `${joinTerms([[pr.m, "y'"], [pr.m*pr.a, 'y']])} = ${pr.m*pr.b}`;
+    if (pr.form === 'solved') return `y' = ${joinTerms([[pr.b, ''], [-pr.a, 'y']])}`;
+    return `${L} = ${pr.b}`;
+  }
+  if (pr.type === 'ce') {
+    if (pr.form === 'solved') return `y' = ${joinTerms([[pr.b, expT(pr.k)], [-pr.a, 'y']])}`;
+    return `${L} = ${joinTerms([[pr.b, expT(pr.k)]])}`;
+  }
+  if (pr.type === 'pw') return `${joinTerms([[1, "ty'"], [pr.k, 'y']])} = ${joinTerms([[pr.c, tPow(pr.m)]])}`;
+  return `${joinTerms([[1, "y'"], [2*pr.a, 'ty']])} = ${qTex(pr)}`;
+}
+function qTex(pr) {
+  if (pr.type === 'cc') return String(pr.b);
+  if (pr.type === 'ce') return joinTerms([[pr.b, expT(pr.k)]]);
+  if (pr.type === 'pw') return joinTerms([[pr.c, tPowQ(pr.m - 1)]]);
+  return pr.sub === 'const' ? joinTerms([[2*pr.a*pr.B, 't']]) : joinTerms([[2*pr.B, 't' + gExp(-pr.a)]]);
+}
+function pTex(pr) {
+  if (pr.type === 'pw') return joinTerms([[pr.k, '\\frac{#}{t}']]);
+  if (pr.type === 'gs') return joinTerms([[2*pr.a, 't']]);
+  return String(pr.a);
+}
+function stdTex(pr) {
+  const py = pr.type === 'pw' ? `${pr.k > 0 ? '+' : '-'} \\frac{${Math.abs(pr.k)}}{t}\\,y`
+           : pr.type === 'gs' ? `+ ${joinTerms([[2*pr.a, 'ty']])}` : (pr.a > 0 ? `+ ${joinTerms([[pr.a, 'y']])}` : `- ${joinTerms([[-pr.a, 'y']])}`);
+  return `y' ${py} = ${qTex(pr)}`;
+}
+const muTex = pr => pr.type === 'pw' ? (pr.k === 1 ? 't' : `t^{${pr.k}}`) : pr.type === 'gs' ? gExp(pr.a) : expT(pr.a);
+// The solution with C symbolic (Cv = null) or numeric
+function solTex(pr, Cv) {
+  const cT = (X, Xnum) => Cv === null ? [1, X] : [Cv, Xnum];
+  if (pr.type === 'cc') return joinTerms([[pr.E, ''], cT('C' + expT(-pr.a), expT(-pr.a))]);
+  if (pr.type === 'ce') return joinTerms([[pr.B, expT(pr.k)], cT('C' + expT(-pr.a), expT(-pr.a))]);
+  if (pr.type === 'pw') {
+    const k = pr.k, sym = k > 0 ? `\\frac{C}{${tPow(k)}}` : 'C' + tPow(-k), nm = k > 0 ? `\\frac{#}{${tPow(k)}}` : tPow(-k);
+    return joinTerms([[pr.B, tPow(pr.m)], cT(sym, nm)]);
+  }
+  if (pr.sub === 'const') return joinTerms([[pr.B, ''], cT('C' + gExp(-pr.a), gExp(-pr.a))]);
+  return `\\left(${joinTerms([[pr.B, 't^2'], Cv === null ? [1, 'C'] : [Cv, '']])}\\right)${gExp(-pr.a)}`;
+}
+
+function problemTag(pr) { return `${NAMES[pr.type]} · ${pr.hard ? 'Harder' : 'Easier'}`; }
+function statementHTML(pr) {
+  const dom = pr.type === 'pw' ? ',\\quad t > 0' : '';
+  return pr.o.ic
+    ? `<p>Solve the initial value problem</p>${K(`${eqTex(pr)}, \\qquad y(${pr.t0}) = ${pr.y0}${dom}.`)}`
+    : `<p>Find the general solution of</p>${K(`${eqTex(pr)}${dom}.`)}`;
+}
+
+function buildSteps(pr) {
+  const steps = [], ic = pr.o.ic, mu = muTex(pr);
+  // 1. Standard form
+  let s1;
+  if (pr.type === 'pw') s1 = `<p>Divide by ${K('t', false)} (allowed since ${K('t > 0', false)}):</p>${K(stdTex(pr))}`;
+  else if (pr.form === 'mult') s1 = `<p>Divide by ${pr.m}:</p>${K(stdTex(pr))}`;
+  else if (pr.form === 'solved') s1 = `<p>Move the ${K('y', false)} term to the left side:</p>${K(stdTex(pr))}`;
+  else s1 = `<p>The equation is already in standard form:</p>${K(stdTex(pr))}`;
+  s1 += `<p class="note">So ${K(`p(t) = ${pTex(pr)}`, false)} and ${K(`q(t) = ${qTex(pr)}`, false)}.</p>`;
+  steps.push({title:'Standard form', html:s1});
+
+  // 2. Integrating factor
+  let mHTML;
+  if (pr.type === 'pw') mHTML = K(`\\mu(t) = e^{\\int ${pTex(pr)}\\,dt} = e^{${lnCoef(pr.k)}} = ${mu}`);
+  else if (pr.type === 'gs') mHTML = K(`\\mu(t) = e^{\\int ${2*pr.a}t\\,dt} = ${mu}`);
+  else mHTML = K(`\\mu(t) = e^{\\int ${pr.a}\\,dt} = ${mu}`);
+  steps.push({title:'Integrating factor', html:mHTML + '<p class="note">Any antiderivative works, so the constant of integration is left out.</p>'});
+
+  // 3. Multiply through
+  let rhs;
+  if (pr.type === 'cc') rhs = joinTerms([[pr.b, expT(pr.a)]]);
+  else if (pr.type === 'ce') rhs = joinTerms([[pr.b, expT(pr.a + pr.k)]]);
+  else if (pr.type === 'pw') rhs = joinTerms([[pr.c, tPowQ(pr.m + pr.k - 1)]]);
+  else rhs = pr.sub === 'const' ? joinTerms([[2*pr.a*pr.B, 't' + gExp(pr.a)]]) : joinTerms([[2*pr.B, 't']]);
+  steps.push({title:'Multiply by μ', html:K(`\\big(${mu}\\,y\\big)' = ${rhs}`) +
+    `<p class="note">The left side ${K(`\\mu y' + \\mu p\\,y`, false)} is the derivative of ${K('\\mu y', false)} by the product rule.</p>`});
+
+  // 4. Integrate
+  let integ;
+  if (pr.type === 'cc') integ = joinTerms([[pr.E, expT(pr.a)]]);
+  else if (pr.type === 'ce') integ = joinTerms([[pr.B, expT(pr.a + pr.k)]]);
+  else if (pr.type === 'pw') integ = joinTerms([[pr.B, tPowQ(pr.m + pr.k)]]);
+  else integ = pr.sub === 'const' ? joinTerms([[pr.B, gExp(pr.a)]]) : joinTerms([[pr.B, 't^2']]);
+  steps.push({title:'Integrate both sides', html:K(`${mu}\\,y = \\int ${rhs}\\,dt = ${integ} + C`)});
+
+  // 5. General solution
+  steps.push({title:'General solution', html:`<p>Divide by ${K(`\\mu = ${mu}`, false)}:</p>` + K(`y(t) = ${solTex(pr, null)}`)});
+
+  // 6. Initial condition
+  if (ic) {
+    const at0 = pr.type === 'gs' && pr.sub === 'gauss' ? 'C' : joinTerms([[pr.type === 'cc' ? pr.E : pr.B, ''], [1, 'C']]);
+    steps.push({title:'Use the initial condition', html:K(`y(${pr.t0}) = ${at0} = ${pr.y0} \\quad\\Rightarrow\\quad C = ${pr.C}`)});
+  }
+
+  // Final
+  let note = '';
+  if (pr.type === 'cc') note = pr.a > 0 ? `As t → ∞ the exponential term dies out, so every solution approaches the equilibrium y = ${pr.E}.`
+                                        : `The exponential term grows, so solutions move away from the equilibrium y = ${pr.E} unless C = 0.`;
+  else if (pr.type === 'pw') note = 'The equation is only defined for t > 0, where p(t) = k/t is continuous.';
+  else if (pr.type === 'gs') note = 'Solutions are even functions of t, because p(t) = 2at and q(t) are odd.';
+  steps.push({title: ic ? 'Solution' : 'Solution curves', final:true,
+    html: (ic ? K(`y(t) = ${solTex(pr, pr.C)}`) : `<p>Each value of ${K('C', false)} gives one solution curve.</p>`) +
+          (note ? `<p class="note">${note}</p>` : ''),
+    plots:'<div class="plot-box"><div id="final-plot" style="height:340px;"></div></div>'});
+  return steps;
+}
+
+function domain(pr) {
+  if (pr.type === 'pw') return [0.25, 4];
+  if (pr.type === 'gs') return [-2.5, 2.5];
+  const rates = [-pr.a].concat(pr.type === 'ce' ? [pr.k] : []);
+  const grow = Math.max(...rates);
+  const T = grow > 0 ? 3/grow : 4/Math.min(...rates.map(Math.abs));
+  return [0, Math.min(6, Math.max(1.5, T))];
+}
+function drawFinal(pr) {
+  const [t0, t1] = domain(pr), n = 300, ts = Array.from({length:n + 1}, (_, i) => t0 + (t1 - t0)*i/n);
+  const yp = ts.map(t => pr.y(t, pr.C));
+  const lo = Math.min(...yp), hi = Math.max(...yp), span = Math.max(hi - lo, 2);
+  const yr = [lo - 0.6*span, hi + 0.6*span];
+  const clip = v => (v < yr[0] - span || v > yr[1] + span) ? null : v;
+  const traces = [];
+  for (const C of [-6, -4, -2, 0, 2, 4, 6]) {
+    if (pr.o.ic && C === pr.C) continue;
+    traces.push({x:ts, y:ts.map(t => clip(pr.y(t, C))), mode:'lines', hoverinfo:'skip', showlegend:C === -6,
+                 name:'Other values of C', line:{color:'rgba(232,237,248,0.3)', width:1.3}});
+  }
+  traces.push({x:ts, y:yp, mode:'lines', name: pr.o.ic ? 'Your solution' : `C = ${pr.C}`, line:{color:'#f0a500', width:3}});
+  if (pr.o.ic) traces.push({x:[pr.t0], y:[pr.y0], mode:'markers', name:`y(${pr.t0}) = ${pr.y0}`, marker:{color:'#f0a500', size:10, line:{color:'white', width:1.5}}});
+  Plotly.react('final-plot', traces, {...BASE, showlegend:true, legend:LEGEND, title:{text:'Solution curves', font:{size:13}},
+    xaxis:{title:'t', range:[t0, t1], ...AX}, yaxis:{title:'y', range:yr, ...AX}}, CFG);
+}
+// Closed form vs RK4 for y' = q − p y, from t0 across the plotted interval
+function verify(pr) {
+  const [a, b] = domain(pr), f = (t, x) => [pr.q(t) - pr.p(t)*x[0]];
+  let err = 0;
+  for (const end of [a, b]) {
+    if (end === pr.t0) continue;
+    const {ts, xs} = rk4(f, pr.t0, [pr.y0], end, 4000);
+    ts.forEach((t, i) => { if (i % 200 === 0) err = Math.max(err, Math.abs(xs[i][0] - pr.y(t, pr.C))/Math.max(1, Math.abs(pr.y(t, pr.C)))); });
+  }
+  return err;
+}
+function checkText(pr, err) {
+  return `Checked: the solution${pr.o.ic ? '' : ' with C = ' + pr.C} agrees with a numerical (RK4) solution of the equation to within ${errText(err)}.`;
+}
+
+window.addEventListener('load', () => { const p = applyURL(); generate(p || randomSeed()); });
+</script>
+</body>
+</html>

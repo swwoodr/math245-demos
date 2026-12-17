@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Step Functions and Piecewise Inputs</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    .desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35;
+                               overflow-wrap:normal; word-break:normal; hyphens:auto; -webkit-hyphens:auto; }
+    .side-note { font-size:0.78rem; color:var(--muted); line-height:1.5; }
+    .hidden { display:none !important; }
+
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Step Functions and Piecewise Inputs</h1>
+  <p class="demo-eq">$\mathcal{L}\{u(t-a)\,g(t-a)\} = e^{-as}\,G(s), \qquad \mathcal{L}\{(t-a)^n u(t-a)\} = \dfrac{n!\,e^{-as}}{s^{n+1}}$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+      <div class="ctrl-section">Shape of f(t)</div>
+      <div class="ctrl-row">
+        <select id="shape-sel" onchange="onOptions()">
+          <option value="two">Two pieces (one switch)</option>
+          <option value="pulse">On–off pulse</option>
+          <option value="three">Three pieces (two switches)</option>
+          <option value="random">Surprise me</option>
+        </select>
+        <div class="desc" id="shape-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+      <div class="desc">Easier pieces are constants or multiples of t; harder pieces can be any polynomial of degree up to 2.</div>
+      <div class="ctrl-section">Problem</div>
+
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="side-note">The link reopens this exact problem, so it can go on a slide or be sent to an instructor.</div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>Switching pieces on and off.</strong> Start with the first piece. At each switch time $a$, add
+            (new piece − old piece)$\cdot u(t - a)$. A pulse that is on for $a \le t < b$ is $g(t)\,[u(t-a) - u(t-b)]$.
+          </p>
+          <p>
+            <strong>The t-shifting theorem needs a function of t − a.</strong> Before transforming $g(t)\,u(t-a)$, rewrite
+            $g(t)$ in powers of $(t - a)$, for example by substituting $t = (t - a) + a$ and expanding. Transforming
+            $g(t)$ itself and multiplying by $e^{-as}$ is the most common mistake.
+          </p>
+          <p>
+            <strong>Checking.</strong> The page checks that the step-function form equals the piecewise definition, and
+            compares $F(s)$ with a numerically computed transform of the piecewise function.
+            Related demo: <a href="/heaviside/" style="color:var(--blue-bright);">Heaviside &amp; Impulses</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ Shared practice-applet framework (same in every practice page) ═══════════
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:52, r:16, t:32, b:44}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+const LEGEND = {x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}};
+const $ = id => document.getElementById(id);
+
+// ── Exact fractions (all generated numbers are integers or fractions) ──
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function Q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d) || 1; return {n: n/g + 0, d: d/g}; }
+const isQ  = x => typeof x === 'object' && x !== null && 'n' in x;
+const toQ  = x => isQ(x) ? x : Q(x);
+const qadd = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.d + b.n*a.d, a.d*b.d); };
+const qmul = (a, b) => { a = toQ(a); b = toQ(b); return Q(a.n*b.n, a.d*b.d); };
+const qval = x => isQ(x) ? x.n/x.d : x;
+const magTex = x => { const q = toQ(x); return q.d === 1 ? String(Math.abs(q.n)) : `\\frac{${Math.abs(q.n)}}{${q.d}}`; };
+const numTex = x => (qval(x) < 0 ? '-' : '') + magTex(x);
+
+// Signed sum written like a textbook from [coefficient, body] pairs.
+//   body ''          → the number itself
+//   body with '#'    → '#' is replaced by |coefficient| (e.g. '\\frac{#}{s}')
+//   body with '@'    → '@' is replaced by |coefficient|, or by nothing when it is 1 (e.g. '\\frac{@e^{t}}{t}')
+//   otherwise        → |coefficient| (omitted when 1) then body; thin space before \cos, \sin, \ln, \sec, \tan, e^
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => qval(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = qval(c), mag = magTex(c), unit = mag === '1';
+    let t;
+    if (!body) t = mag;
+    else if (body.includes('#')) t = body.replace('#', mag);
+    else if (body.includes('@')) t = body.replace('@', unit ? '' : mag);
+    else t = (unit ? '' : mag + (/^(\\cos|\\sin|\\ln|\\sec|\\tan|\\cot|\\csc|\\arctan|e\^)/.test(body) ? '\\,' : '')) + body;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + t;
+  }).join('');
+}
+// "a + b" where b may start with a minus sign
+const plusJoin = (a, b) => b === '0' ? a : a === '0' ? b : b.startsWith('-') ? `${a} - ${b.slice(1)}` : `${a} + ${b}`;
+const expT = k => { const v = qval(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : numTex(k)}t}`; };
+const tPow = n => n === 0 ? '' : n === 1 ? 't' : `t^{${n}}`;
+const trigArg = w => w === 1 ? 't' : `${w}t`;
+const linF = (v, n) => n === 0 ? v : `(${v} ${n > 0 ? '-' : '+'} ${Math.abs(n)})`;     // (s - 2), (r + 3), s
+const K = (s, display = true) => katex.renderToString(s, {...KX, displayMode:display});
+
+// ── Seeded random numbers: the problem number plus the options always give the same problem ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ri   = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const nz   = (rng, m) => { let v; do v = ri(rng, -m, m); while (v === 0); return v; };
+
+// Classic RK4 for a first-order system x' = f(t, x)
+function rk4(f, t0, x0, t1, n) {
+  const h = (t1 - t0)/n, ts = [t0], xs = [x0.slice()];
+  let t = t0, x = x0.slice();
+  for (let i = 0; i < n; i++) {
+    const k1 = f(t, x), k2 = f(t + h/2, x.map((v, j) => v + h/2*k1[j]));
+    const k3 = f(t + h/2, x.map((v, j) => v + h/2*k2[j])), k4 = f(t + h, x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j])); t += h;
+    ts.push(t); xs.push(x.slice());
+  }
+  return {ts, xs};
+}
+const clean = arr => arr.map(v => isFinite(v) ? v : null);
+
+// ── Problem state, options, and URL ──
+// Each page defines: OPTS, genProblem(o, rng), problemTag(pr), statementHTML(pr), buildSteps(pr),
+// drawFinal(pr), verify(pr) → max error, checkText(pr, err), and optionally onOptsChanged(o).
+let PR = null, revealed = 0, STEPS = [];
+function readOpts() {
+  const o = {};
+  for (const d of OPTS) {
+    if (d.kind === 'select') o[d.key] = $(d.id).value;
+    else if (d.kind === 'radio') o[d.key] = document.querySelector(`input[name="${d.id}"]:checked`).value;
+    else o[d.key] = $(d.id).checked ? 1 : 0;
+  }
+  return o;
+}
+function applyURL() {
+  const q = new URLSearchParams(location.search);
+  for (const d of OPTS) {
+    const v = q.get(d.key);
+    if (v === null) continue;
+    if (d.kind === 'select') { if ([...$(d.id).options].some(op => op.value === v)) $(d.id).value = v; }
+    else if (d.kind === 'radio') { const el = document.querySelector(`input[name="${d.id}"][value="${v}"]`); if (el) el.checked = true; }
+    else $(d.id).checked = v === '1';
+  }
+  const p = parseInt(q.get('p'), 10);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+function generate(seed) {
+  const o = readOpts();
+  if (typeof onOptsChanged === 'function') onOptsChanged(o);
+  // Options marked keep (like "include an initial condition") don't change the problem itself
+  const key = OPTS.filter(d => !d.keep).map(d => o[d.key]).join('|') + '|' + seed;
+  PR = genProblem(o, mulberry32(hashStr(key)));
+  PR.seed = seed; PR.o = o;
+  const url = `${location.pathname}?${OPTS.map(d => `${d.key}=${o[d.key]}`).join('&')}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+function render() {
+  $('seed-v').textContent = PR.seed;
+  $('prob-title').textContent = `Problem ${PR.seed}`;
+  $('prob-tag').textContent = problemTag(PR);
+  $('prob-statement').innerHTML = statementHTML(PR);
+  STEPS = buildSteps(PR);
+  const box = $('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `<div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>${s.html}
+        <p class="note" id="check-note"></p></div>${s.plots || ''}`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+function updateStepBar() {
+  STEPS.forEach((s, i) => $(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  const done = revealed >= STEPS.length;
+  $('next-btn').disabled = done; $('next-btn').style.opacity = done ? 0.4 : '';
+  $('all-btn').disabled = done;
+  $('hide-btn').disabled = revealed === 0;
+  $('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (done) {
+    drawFinal(PR);
+    $('check-note').textContent = checkText(PR, verify(PR));
+  }
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  $(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll() { revealed = STEPS.length; updateStepBar(); }
+function hideAll()   { revealed = 0; updateStepBar(); }
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+function copyLink() {
+  const btn = $('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+// Standard "checked against a numerical solution" sentence
+const errText = err => err < 1e-12 ? '1e-12' : err.toExponential(0);
+
+// ═══ Page-specific code ═══════════════════════════════════════════════════════
+const OPTS = [
+  {id:'shape-sel', key:'shape', kind:'select'},
+  {id:'level',     key:'level', kind:'radio'},
+];
+const DESC = {
+  two: 'f(t) changes formula once, at t = a.',
+  pulse: 'f(t) is zero except on an interval a ≤ t < b.',
+  three: 'f(t) changes formula at t = a and again at t = b.',
+  random: 'Any of the shapes above.',
+};
+const SNAMES = {two:'Two pieces', pulse:'Pulse', three:'Three pieces'};
+function onOptsChanged(o) { $('shape-desc').textContent = DESC[o.shape]; }
+
+// Polynomials in t: [c0, c1, c2]
+const pz = p => p.every(c => c === 0);
+const psub = (a, b) => [0, 1, 2].map(i => (a[i] || 0) - (b[i] || 0));
+const pv = (p, t) => (p[0] || 0) + (p[1] || 0)*t + (p[2] || 0)*t*t;
+const tPolyTex = p => joinTerms([[p[2] || 0, 't^2'], [p[1] || 0, 't'], [p[0] || 0, '']]);
+// Coefficients of p in powers of (t − a)
+const shiftPoly = (p, a) => [pv(p, a), (p[1] || 0) + 2*(p[2] || 0)*a, p[2] || 0];
+const shTex = (q, a) => { const b = `(t ${a < 0 ? '+' : '-'} ${Math.abs(a)})`; return joinTerms([[q[2], `${b}^2`], [q[1], b], [q[0], '']]); };
+const uTex = a => `u(t - ${a})`;
+const nTerms = p => p.filter(c => c !== 0).length;
+// Transform of Σ q_k x^k  →  Σ q_k k!/s^(k+1)
+const lapTerms = q => [[q[2]*2, '\\frac{#}{s^3}'], [q[1], '\\frac{#}{s^2}'], [q[0], '\\frac{#}{s}']];
+
+function randPiece(rng, hard, allowZero) {
+  if (!hard) {
+    if (rng() < 0.5) { const c = allowZero ? ri(rng, -4, 4) : nz(rng, 4); return [c, 0, 0]; }
+    return [0, pick(rng, [-2, -1, 1, 2]), 0];
+  }
+  const kind = ri(rng, 0, 3);
+  if (kind === 0) return [nz(rng, 5), 0, 0];
+  if (kind === 1) return [ri(rng, -4, 4), nz(rng, 3), 0];
+  if (kind === 2) return [ri(rng, -4, 4), 0, pick(rng, [-1, 1])];
+  return [ri(rng, -3, 3), nz(rng, 2), pick(rng, [-1, 1])];
+}
+function genProblem(o, rng) {
+  const hard = o.level === 'hard', shape = o.shape === 'random' ? pick(rng, ['two', 'pulse', 'three']) : o.shape;
+  const a = ri(rng, 1, 3), b = a + ri(rng, 1, hard ? 3 : 2);
+  for (let t = 0; t < 200; t++) {
+    let pieces;
+    if (shape === 'two') pieces = [randPiece(rng, hard, true), randPiece(rng, hard, true)];
+    else if (shape === 'pulse') pieces = [[0, 0, 0], randPiece(rng, hard, false), [0, 0, 0]];
+    else pieces = [randPiece(rng, hard, true), randPiece(rng, hard, true), randPiece(rng, hard, true)];
+    const sw = shape === 'two' ? [a] : [a, b];
+    const deltas = sw.map((_, i) => psub(pieces[i + 1], pieces[i]));
+    if (deltas.some(pz) || pieces.every(pz)) continue;
+    if (!hard && pieces.every(p => p[1] === 0 && p[2] === 0) && shape !== 'pulse' && rng() < 0.6) continue;   // mostly include a t piece
+    const shifted = deltas.map((d, i) => shiftPoly(d, sw[i]));
+    if (shifted.some(q => q.some(c => Math.abs(c) > 30))) continue;
+    return {shape, hard, pieces, sw, deltas, shifted};
+  }
+  return {shape:'two', hard, pieces:[[0, 0, 0], [1, 0, 0]], sw:[a], deltas:[[1, 0, 0]], shifted:[[1, 0, 0]]};
+}
+
+function problemTag(pr) { return `${SNAMES[pr.shape]} · ${pr.hard ? 'Harder' : 'Easier'}`; }
+function casesTex(pr) {
+  const {pieces, sw} = pr, rows = [];
+  rows.push(`${tPolyTex(pieces[0])} & 0 \\le t < ${sw[0]}`);
+  if (sw.length === 2) rows.push(`${tPolyTex(pieces[1])} & ${sw[0]} \\le t < ${sw[1]}`);
+  rows.push(`${tPolyTex(pieces[pieces.length - 1])} & t \\ge ${sw[sw.length - 1]}`);
+  return `f(t) = \\begin{cases} ${rows.join(' \\\\ ')} \\end{cases}`;
+}
+function statementHTML(pr) {
+  return `<p>Write ${K('f(t)', false)} using unit step functions, then find its Laplace transform ${K('F(s)', false)}.</p>` + K(casesTex(pr));
+}
+// Term "Δ(t) u(t − a)" in t, or in powers of (t − a)
+function switchTerm(d, a, shiftedForm) {
+  const body = shiftedForm ? shTex(d, a) : tPolyTex(d);
+  const n = nTerms(d);
+  if (n === 1) {
+    const i = d.findIndex(c => c !== 0);
+    const base = shiftedForm ? ['', `(t - ${a})`, `(t - ${a})^2`][i] : ['', 't', 't^2'][i];
+    return joinTerms([[d[i], base + uTex(a)]]);
+  }
+  return `\\big(${body}\\big)\\,${uTex(a)}`;
+}
+function stepFormTex(pr, shiftedForm) {
+  let s = pz(pr.pieces[0]) ? '0' : tPolyTex(pr.pieces[0]);
+  pr.sw.forEach((a, i) => { s = plusJoin(s, switchTerm(shiftedForm ? pr.shifted[i] : pr.deltas[i], a, shiftedForm)); });
+  return s;
+}
+// F(s): transform of the first piece plus e^(−as) groups
+function groupTex(q, a) {
+  const terms = lapTerms(q).filter(([c]) => c !== 0);
+  const E = `e^{-${a === 1 ? '' : a}s}`;
+  if (terms.length === 1) { const [c, body] = terms[0]; return joinTerms([[c, body.replace('#', `#${E}`).replace(/\\frac\{#/, '\\frac{@')]]); }
+  return `${E}\\left(${joinTerms(terms)}\\right)`;
+}
+function FTex(pr) {
+  let s = pz(pr.pieces[0]) ? '0' : joinTerms(lapTerms(pr.pieces[0]));
+  pr.sw.forEach((a, i) => { s = plusJoin(s, groupTex(pr.shifted[i], a)); });
+  return s;
+}
+function FAt(pr, s) {
+  const L = q => 2*q[2]/s**3 + q[1]/s**2 + q[0]/s;
+  return L(pr.pieces[0]) + pr.sw.reduce((acc, a, i) => acc + Math.exp(-a*s)*L(pr.shifted[i]), 0);
+}
+
+function buildSteps(pr) {
+  const steps = [], {sw} = pr;
+  const general = sw.length === 1 ? `f(t) = f_1(t) + \\big[f_2(t) - f_1(t)\\big]\\,u(t - a)`
+                                  : `f(t) = f_1(t) + \\big[f_2(t) - f_1(t)\\big]\\,u(t - a) + \\big[f_3(t) - f_2(t)\\big]\\,u(t - b)`;
+  steps.push({title:'Write f with unit step functions', html:
+    `<p>Start with the first piece and switch to each new piece at its starting time:</p>` + K(general) + K(`f(t) = ${stepFormTex(pr, false)}`) +
+    (pr.shape === 'pulse' ? `<p class="note">For a pulse this is the same as ${K(`${nTerms(pr.pieces[1]) > 1 ? `\\big(${tPolyTex(pr.pieces[1])}\\big)` : tPolyTex(pr.pieces[1])}\\big[u(t - ${sw[0]}) - u(t - ${sw[1]})\\big]`, false)}.</p>` : '')});
+
+  const lines = sw.map((a, i) => {
+    const d = pr.deltas[i];
+    if (d[1] === 0 && d[2] === 0) return `<p>${K(tPolyTex(d), false)} is a constant, so it already has the form ${K(`g(t - ${a})`, false)}.</p>`;
+    return K(`${tPolyTex(d)} = ${shTex(pr.shifted[i], a)}`);
+  }).join('');
+  if (pr.deltas.some(d => d[1] !== 0 || d[2] !== 0)) steps.push({title:'Rewrite each switched piece in powers of t − a', html:
+    `<p>Substitute ${K('t = (t - a) + a', false)} and expand:</p>` + lines + K(`f(t) = ${stepFormTex(pr, true)}`)});
+
+  const tr = [];
+  if (!pz(pr.pieces[0])) tr.push(`\\mathcal{L}\\{${tPolyTex(pr.pieces[0])}\\} &= ${joinTerms(lapTerms(pr.pieces[0]))}`);
+  sw.forEach((a, i) => tr.push(`\\mathcal{L}\\{${switchTerm(pr.shifted[i], a, true)}\\} &= ${groupTex(pr.shifted[i], a)}`));
+  steps.push({title:'Transform term by term', html:K(`\\begin{aligned} ${tr.join(' \\\\ ')} \\end{aligned}`) +
+    `<p class="note">${K('\\mathcal{L}\\{1\\} = \\frac{1}{s}', false)}, ${K('\\mathcal{L}\\{t\\} = \\frac{1}{s^2}', false)}, ${K('\\mathcal{L}\\{t^2\\} = \\frac{2}{s^3}', false)}, and each ${K('u(t - a)', false)} contributes a factor ${K('e^{-as}', false)}.</p>`});
+
+  steps.push({title:'Laplace transform', final:true, html:K(`F(s) = ${FTex(pr)}`),
+    plots:'<div class="plot-box"><div id="final-plot" style="height:300px;"></div></div>'});
+  return steps;
+}
+
+function pieceAt(pr, t) { const i = pr.sw.filter(a => t >= a).length; return pv(pr.pieces[i], t); }
+function stepAt(pr, t) {
+  return pv(pr.pieces[0], t) + pr.sw.reduce((acc, a, i) => acc + (t >= a ? pv(pr.shifted[i], t - a) : 0), 0);
+}
+function drawFinal(pr) {
+  const T = pr.sw[pr.sw.length - 1] + 2, xs = [], ys = [];
+  const edges = [0, ...pr.sw, T];
+  for (let j = 0; j < edges.length - 1; j++) {
+    for (let i = 0; i <= 60; i++) { const t = edges[j] + (edges[j + 1] - edges[j])*i/60; xs.push(t); ys.push(pv(pr.pieces[j], t)); }
+    xs.push(null); ys.push(null);
+  }
+  const dots = pr.sw.map((a, i) => [a, pv(pr.pieces[i + 1], a), pv(pr.pieces[i], a)]);
+  Plotly.react('final-plot', [
+    {x:xs, y:ys, mode:'lines', name:'f(t)', line:{color:'#f0a500', width:3}, connectgaps:false},
+    {x:dots.map(d => d[0]), y:dots.map(d => d[1]), mode:'markers', name:'value at the switch', marker:{color:'#f0a500', size:8}},
+    {x:dots.map(d => d[0]), y:dots.map(d => d[2]), mode:'markers', showlegend:false, hoverinfo:'skip', marker:{color:'rgba(0,0,0,0)', size:8, line:{color:'#f0a500', width:2}}},
+  ], {...BASE, showlegend:true, legend:LEGEND, title:{text:'f(t)', font:{size:13}},
+      xaxis:{title:'t', range:[0, T], ...AX}, yaxis:{title:'f', ...AX}}, CFG);
+}
+// (1) step-function form equals the piecewise definition; (2) numerical transform (Simpson, piece by piece) equals F(s)
+function verify(pr) {
+  let err = 0;
+  const T = pr.sw[pr.sw.length - 1] + 3;
+  for (let i = 0; i <= 600; i++) { const t = T*i/600; if (pr.sw.includes(t)) continue; err = Math.max(err, Math.abs(stepAt(pr, t) - pieceAt(pr, t))); }
+  for (const s of [0.7, 1.5, 3]) {
+    const edges = [0, ...pr.sw, 80/s];
+    let num = 0;
+    for (let j = 0; j < edges.length - 1; j++) {
+      const lo = edges[j], hi = edges[j + 1], n = 4000, h = (hi - lo)/n;
+      let sum = 0;
+      for (let i = 0; i <= n; i++) { const t = lo + i*h, w = i === 0 || i === n ? 1 : i % 2 ? 4 : 2; sum += w*Math.exp(-s*t)*pv(pr.pieces[j], t); }
+      num += sum*h/3;
+    }
+    const ex = FAt(pr, s);
+    err = Math.max(err, Math.abs(num - ex)/Math.max(1, Math.abs(ex)));
+  }
+  return err;
+}
+function checkText(pr, err) {
+  return `Checked: the step-function form equals the piecewise formula, and F(s) agrees with a numerically computed Laplace transform of f to within ${errText(err)}.`;
+}
+
+window.addEventListener('load', () => { const p = applyURL(); generate(p || randomSeed()); });
+</script>
+</body>
+</html>
