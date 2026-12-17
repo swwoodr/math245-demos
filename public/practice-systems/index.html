@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice: Eigenvalue Method for Systems</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    #type-desc { font-size:0.78rem; color:var(--muted); margin:0.35rem 0 0.1rem; line-height:1.5; }
+    .info-box { padding:0.9rem 1.1rem; line-height:1.8; font-size:0.9rem; overflow-x:auto; }
+    .info-box h3 { font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted);
+                   font-weight:600; margin:0.1rem 0 0.2rem; }
+    .info-box .note { color:var(--muted); font-size:0.84rem; line-height:1.55; margin:0.3rem 0 0; }
+    .info-box p { margin:0.25rem 0; }
+    .radio-group.row { flex-direction:row; }
+    .radio-group.row .radio-option { flex:1; }
+    .small-btn { padding:0.4rem 0.75rem; font-size:0.85rem; background:rgba(255,255,255,0.06);
+                 border:1px solid var(--glass-border); border-radius:6px; color:var(--white); cursor:pointer; }
+    .small-btn:hover { background:rgba(77,159,255,0.18); }
+    .small-btn:disabled { opacity:0.4; cursor:default; background:rgba(255,255,255,0.06); }
+    .btn.full { width:100%; }
+    .prob-id { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.85rem; }
+    .prob-id .ctrl-val { font-size:1rem; }
+    .prob-head { display:flex; align-items:baseline; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
+    .prob-head .tag { font-size:0.75rem; color:var(--muted); }
+    .step-bar { display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; }
+    .step-bar .count { margin-left:auto; font-size:0.8rem; color:var(--muted); }
+    .step { border-left:3px solid var(--gold); }
+    .final-step { display:flex; flex-direction:column; gap:0.75rem; }
+    .final-step .metric-value { font-family:var(--font-body); font-size:0.95rem !important; line-height:1.35; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+<div class="demo-wrap">
+  <a class="back-link" href="/">← All Demos</a>
+  <h1>Practice: Eigenvalue Method for Systems</h1>
+  <p class="demo-eq">$\mathbf{x}' = A\mathbf{x}, \qquad \text{try } \mathbf{x}(t) = e^{\lambda t}\mathbf{v} \ \Rightarrow\ A\mathbf{v} = \lambda\mathbf{v}$</p>
+
+  <div class="demo-layout">
+
+    <!-- ── Controls ─────────────────────────────────────────────────────── -->
+    <div class="controls">
+
+      <div class="ctrl-section">Eigenvalues of A</div>
+      <div class="ctrl-row">
+        <select id="type-sel" onchange="onOptions()">
+          <optgroup label="Real and distinct">
+            <option value="sink">Both negative</option>
+            <option value="source">Both positive</option>
+            <option value="saddle">Opposite signs</option>
+            <option value="zero">One is zero</option>
+          </optgroup>
+          <optgroup label="Complex pair α ± βi">
+            <option value="spiralsink">Negative real part</option>
+            <option value="spiralsource">Positive real part</option>
+            <option value="center">Purely imaginary</option>
+          </optgroup>
+          <optgroup label="Repeated">
+            <option value="repeated">Repeated, one eigenvector</option>
+          </optgroup>
+          <optgroup label="Mixed">
+            <option value="random">Surprise me</option>
+          </optgroup>
+        </select>
+        <div id="type-desc"></div>
+      </div>
+
+      <div class="ctrl-section">Difficulty</div>
+      <div class="radio-group row">
+        <label class="radio-option"><input type="radio" name="level" value="easy" checked onchange="onOptions()"> Easier</label>
+        <label class="radio-option"><input type="radio" name="level" value="hard" onchange="onOptions()"> Harder</label>
+      </div>
+
+      <div class="ctrl-section">Problem</div>
+      <div class="ctrl-row">
+        <label class="radio-option"><input type="checkbox" id="ic-chk" checked onchange="onOptions(true)"> Include an initial condition</label>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn full" onclick="newProblem()">New problem</button>
+      </div>
+      <div class="ctrl-row prob-id">
+        <span>Problem <span class="ctrl-val" id="seed-v">—</span></span>
+        <button class="small-btn" id="copy-btn" onclick="copyLink()">Copy link</button>
+      </div>
+      <div class="note" style="font-size:0.78rem; color:var(--muted); line-height:1.5;">
+        The link reopens this exact problem, so it can go on a slide or be sent to an instructor.
+      </div>
+    </div>
+
+    <!-- ── Main panel ────────────────────────────────────────────────────── -->
+    <div class="plot-panel">
+
+      <div class="plot-box info-box">
+        <div class="prob-head">
+          <h3 id="prob-title">Problem</h3>
+          <span class="tag" id="prob-tag"></span>
+        </div>
+        <div id="prob-statement"></div>
+      </div>
+
+      <div class="step-bar">
+        <button class="btn" id="next-btn" onclick="revealNext()">Show next step</button>
+        <button class="small-btn" id="all-btn" onclick="revealAll()">Show all steps</button>
+        <button class="small-btn" id="hide-btn" onclick="hideAll()">Hide solution</button>
+        <span class="count" id="step-count"></span>
+      </div>
+
+      <div id="steps"></div>
+
+      <div class="expander">
+        <div class="expander-head" onclick="toggleExp(this)">
+          <span>📐 Checking your work</span>
+          <span class="expander-arrow">▼</span>
+        </div>
+        <div class="expander-body hidden">
+          <p>
+            <strong>Eigenvectors are not unique.</strong> Any nonzero multiple of an eigenvector is also an eigenvector,
+            so yours may differ from the one shown. Then your constants $c_1, c_2$ will differ too, but the
+            final solution $\mathbf{x}(t)$ of the initial value problem must come out the same.
+          </p>
+          <p>
+            <strong>Complex eigenvalues.</strong> The steps use $\lambda = \alpha + \beta i$ with $\beta > 0$ and its
+            eigenvector $\mathbf{v} = \mathbf{a} + i\,\mathbf{b}$. The real and imaginary parts of
+            $e^{\lambda t}\mathbf{v}$ are two real solutions:
+            $$\mathbf{x}_1 = e^{\alpha t}(\mathbf{a}\cos\beta t - \mathbf{b}\sin\beta t), \qquad
+              \mathbf{x}_2 = e^{\alpha t}(\mathbf{b}\cos\beta t + \mathbf{a}\sin\beta t).$$
+            The conjugate $\bar\lambda$ gives nothing new.
+          </p>
+          <p>
+            <strong>Repeated eigenvalue with one eigenvector.</strong> The second solution is
+            $e^{\lambda t}(t\,\mathbf{v} + \mathbf{w})$, where $(A - \lambda I)\mathbf{w} = \mathbf{v}$.
+            The vector $\mathbf{w}$ is not unique: $\mathbf{w} + k\mathbf{v}$ works for any $k$.
+          </p>
+          <p>
+            <strong>How the problems are made.</strong> Each problem is built backward from its answer: pick the
+            eigenvalues, pick an integer matrix $P$ with $\det P = \pm 1$ whose columns become the eigenvectors, and set
+            $A = PDP^{-1}$. Because $\det P = \pm 1$, $P^{-1}$ and $A$ have integer entries. Every solution shown is
+            also checked against a numerical solution of $\mathbf{x}' = A\mathbf{x}$.
+          </p>
+          <p>
+            Related demos: <a href="/linear-systems/" style="color:var(--blue-bright);">Linear Systems x′ = Ax</a>
+            (explore any matrix) and <a href="/trdet/" style="color:var(--blue-bright);">Trace-Det Plane</a>.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const CFG  = {displayModeBar:false, responsive:true};
+const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(16,32,56,0.6)',
+              font:{color:'#D2E0EE', family:'system-ui,-apple-system,sans-serif'},
+              margin:{l:44, r:16, t:32, b:40}};
+const AX   = {gridcolor:'#1A304D', zerolinecolor:'#2A4060', zerolinewidth:1.5};
+const KX   = {throwOnError:false};
+
+const TYPE_INFO = {
+  sink:         {desc:'Two different negative eigenvalues.'},
+  source:       {desc:'Two different positive eigenvalues.'},
+  saddle:       {desc:'One positive and one negative eigenvalue.'},
+  zero:         {desc:'λ = 0 and one nonzero eigenvalue.'},
+  spiralsink:   {desc:'λ = α ± βi with α < 0.'},
+  spiralsource: {desc:'λ = α ± βi with α > 0.'},
+  center:       {desc:'λ = ±βi.'},
+  repeated:     {desc:'λ repeated, with only one independent eigenvector (A is not λI).'},
+  random:       {desc:'Any of the types above, chosen at random. Classifying it is part of the problem.'},
+};
+const REAL_TYPES = ['sink', 'source', 'saddle', 'zero', 'spiralsink', 'spiralsource', 'center', 'repeated'];
+const LEVELS = {
+  easy: {K:2, R:4, aMax:2, bMax:3, Amax:8,  xMax:6,  cMax:2},
+  hard: {K:3, R:6, aMax:3, bMax:4, Amax:14, xMax:10, cMax:3},
+};
+
+// ── Formatting helpers ──────────────────────────────────────────────────────
+const num = x => { const v = parseFloat((+x).toFixed(4)); return String(Object.is(v, -0) ? 0 : v); };
+// Signed sum written like a textbook; thin space only before \cos, \sin, e^{..} (2c_1, 3t, 3λ, 2i stay tight)
+function joinTerms(terms) {
+  const parts = terms.filter(([c]) => +num(c) !== 0);
+  if (!parts.length) return '0';
+  return parts.map(([c, body], i) => {
+    const v = +num(c), mag = String(Math.abs(v));
+    const sp = /^(\\cos|\\sin|e\^)/.test(body) ? '\\,' : '';
+    const coef = body ? (mag === '1' ? '' : mag + sp) : mag;
+    return (i === 0 ? (v < 0 ? '-' : '') : (v < 0 ? ' - ' : ' + ')) + coef + body;
+  }).join('');
+}
+const expT = k => { const v = +num(k); return v === 0 ? '' : `e^{${v === 1 ? '' : v === -1 ? '-' : v}t}`; };
+const trigArg = b => b === 1 ? 't' : `${b}t`;
+const vecTex = v => `\\begin{pmatrix}${v[0]}\\\\${v[1]}\\end{pmatrix}`;
+const numVec = v => vecTex(v.map(num));
+const matTex = M => `\\begin{pmatrix}${M[0][0]} & ${M[0][1]}\\\\ ${M[1][0]} & ${M[1][1]}\\end{pmatrix}`;
+const numMat = M => matTex(M.map(r => r.map(num)));
+const K = (s, display=true) => katex.renderToString(s, {...KX, displayMode:display});
+// "A + 3I", "A - I", "A" for λ = 0
+const shiftLabel = l => l === 0 ? 'A' : `A ${l > 0 ? '-' : '+'} ${Math.abs(l) === 1 ? '' : Math.abs(l)}I`;
+const cplxTex = (a, b) => (a === 0 ? '' : `${a} + `) + (b === 1 ? '' : b) + 'i';
+const cplxText = (a, b, sgn) => (a === 0 ? '' : `${a} ${sgn} `) + (b === 1 ? '' : b) + 'i';
+const lamFactor = l => l === 0 ? '\\lambda' : `(\\lambda ${l > 0 ? '-' : '+'} ${Math.abs(l)})`;
+
+// ── Seeded random numbers (same problem number → same problem) ───────────────
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const ri = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+const mul = (X, Y) => [[X[0][0]*Y[0][0] + X[0][1]*Y[1][0], X[0][0]*Y[0][1] + X[0][1]*Y[1][1]],
+                       [X[1][0]*Y[0][0] + X[1][1]*Y[1][0], X[1][0]*Y[0][1] + X[1][1]*Y[1][1]]];
+// First nonzero entry positive
+const leadSign = v => (v[0] !== 0 ? Math.sign(v[0]) : Math.sign(v[1]));
+
+// ── Problem generator ───────────────────────────────────────────────────────
+function pickEigen(type, rng, L) {
+  const neg = () => -ri(rng, 1, L.R), pos = () => ri(rng, 1, L.R);
+  const nz  = () => (rng() < 0.5 ? neg() : pos());
+  let l1, l2;
+  switch (type) {
+    case 'sink':   do { l1 = neg(); l2 = neg(); } while (l1 === l2); break;
+    case 'source': do { l1 = pos(); l2 = pos(); } while (l1 === l2); break;
+    case 'saddle': l1 = neg(); l2 = pos(); break;
+    case 'zero':   l1 = 0; l2 = nz(); break;
+    case 'spiralsink':   return {alpha:-ri(rng, 1, L.aMax), beta:ri(rng, 1, L.bMax)};
+    case 'spiralsource': return {alpha: ri(rng, 1, L.aMax), beta:ri(rng, 1, L.bMax)};
+    case 'center':       return {alpha:0, beta:ri(rng, 1, L.bMax)};
+    case 'repeated':     return {lam:ri(rng, 1, 3) * (rng() < 0.5 ? -1 : 1)};
+  }
+  return {l1:Math.min(l1, l2), l2:Math.max(l1, l2)};
+}
+
+function genProblem(typeSel, level, seed) {
+  const L = LEVELS[level];
+  const rng = mulberry32(hashStr(`${typeSel}|${level}|${seed}`));
+  const type = typeSel === 'random' ? REAL_TYPES[ri(rng, 0, REAL_TYPES.length - 1)] : typeSel;
+  const kind = ['spiralsink', 'spiralsource', 'center'].includes(type) ? 'complex'
+             : type === 'repeated' ? 'repeated' : 'real';
+
+  let A, P, ev;
+  for (let tries = 0; tries < 5000; tries++) {
+    ev = pickEigen(type, rng, L);
+    const e = () => ri(rng, -L.K, L.K);
+    P = [[e(), e()], [e(), e()]];
+    const det = P[0][0]*P[1][1] - P[0][1]*P[1][0];
+    if (Math.abs(det) !== 1) continue;
+    const Pinv = [[det*P[1][1], -det*P[0][1]], [-det*P[1][0], det*P[0][0]]];
+    const M = kind === 'real'    ? [[ev.l1, 0], [0, ev.l2]]
+            : kind === 'complex' ? [[ev.alpha, ev.beta], [-ev.beta, ev.alpha]]
+            :                      [[ev.lam, 1], [0, ev.lam]];
+    A = mul(mul(P, M), Pinv);
+    const flat = A.flat();
+    if (Math.max(...flat.map(Math.abs)) > L.Amax) continue;
+    if (A[0][1] === 0 && A[1][0] === 0) continue;                 // diagonal: too easy
+    if (flat.filter(x => x === 0).length > (level === 'hard' ? 0 : 1)) continue;
+    break;
+  }
+
+  const pr = {typeSel, type, kind, level, seed, A, T:A[0][0] + A[1][1], D:A[0][0]*A[1][1] - A[0][1]*A[1][0]};
+  if (kind === 'real') {
+    pr.l1 = ev.l1; pr.l2 = ev.l2;
+    const v1 = [P[0][0], P[1][0]], v2 = [P[0][1], P[1][1]];
+    pr.v1 = v1.map(x => x * leadSign(v1)); pr.v2 = v2.map(x => x * leadSign(v2));
+    pr.basis = [pr.v1, pr.v2];
+  } else if (kind === 'complex') {
+    pr.alpha = ev.alpha; pr.beta = ev.beta;
+    // The eigenvector a student finds from row 1 of (A − λI): v = (a12, λ − a11), reduced
+    const a12 = A[0][1], re1 = ev.alpha - A[0][0], im1 = ev.beta;
+    const g = gcd(gcd(a12, re1), im1), s = Math.sign(a12);
+    pr.a = [a12/g*s, re1/g*s].map(x => x + 0);   // + 0 turns −0 into 0
+    pr.b = [0, im1/g*s];
+    pr.basis = [pr.a, pr.b];
+  } else {
+    pr.lam = ev.lam;
+    let v = [P[0][0], P[1][0]], w = [P[0][1], P[1][1]];
+    const s = leadSign(v); v = v.map(x => x*s); w = w.map(x => x*s);
+    // w + k v is also valid; use the smallest one
+    let best = w, size = x => Math.abs(x[0]) + Math.abs(x[1]);
+    for (let k = -6; k <= 6; k++) { const c = [w[0] + k*v[0], w[1] + k*v[1]]; if (size(c) < size(best)) best = c; }
+    pr.v = v; pr.w = best.map(x => x + 0);
+    pr.basis = [pr.v, pr.w];
+  }
+
+  // Initial condition x(0) = c1 u + c2 w with integer c1, c2 (always drawn, so toggling IC keeps A)
+  const [u, w] = pr.basis;
+  for (let tries = 0; tries < 400; tries++) {
+    const c1 = ri(rng, -L.cMax, L.cMax), c2 = ri(rng, -L.cMax, L.cMax);
+    if (c1 === 0 || c2 === 0) continue;
+    const x0 = [c1*u[0] + c2*w[0], c1*u[1] + c2*w[1]];
+    if (Math.max(Math.abs(x0[0]), Math.abs(x0[1])) > L.xMax) continue;
+    pr.c = [c1, c2]; pr.x0 = x0; break;
+  }
+  if (!pr.c) { pr.c = [1, 1]; pr.x0 = [u[0] + w[0], u[1] + w[1]]; }
+  pr.comp = componentTerms(pr);
+  classify(pr);
+  return pr;
+}
+
+// Particular solution, component k, as numbers the display and the evaluator both use
+function componentTerms(pr) {
+  const [c1, c2] = pr.c;
+  return [0, 1].map(k => {
+    if (pr.kind === 'real') return {r1:c1*pr.v1[k], r2:c2*pr.v2[k]};
+    if (pr.kind === 'complex') return {C:c1*pr.a[k] + c2*pr.b[k], S:c2*pr.a[k] - c1*pr.b[k]};
+    return {P:c1*pr.v[k] + c2*pr.w[k], Q:c2*pr.v[k]};
+  });
+}
+function compEval(pr, k, t) {
+  const q = pr.comp[k];
+  if (pr.kind === 'real') return q.r1*Math.exp(pr.l1*t) + q.r2*Math.exp(pr.l2*t);
+  if (pr.kind === 'complex') return Math.exp(pr.alpha*t)*(q.C*Math.cos(pr.beta*t) + q.S*Math.sin(pr.beta*t));
+  return Math.exp(pr.lam*t)*(q.P + q.Q*t);
+}
+// Combination of the basic solutions, for any c1, c2 (used for plotting)
+function solAt(pr, c1, c2, t) {
+  if (pr.kind === 'real') {
+    const e1 = c1*Math.exp(pr.l1*t), e2 = c2*Math.exp(pr.l2*t);
+    return [0, 1].map(k => e1*pr.v1[k] + e2*pr.v2[k]);
+  }
+  if (pr.kind === 'complex') {
+    const ea = Math.exp(pr.alpha*t), co = Math.cos(pr.beta*t), si = Math.sin(pr.beta*t);
+    return [0, 1].map(k => ea*(c1*(pr.a[k]*co - pr.b[k]*si) + c2*(pr.b[k]*co + pr.a[k]*si)));
+  }
+  const el = Math.exp(pr.lam*t);
+  return [0, 1].map(k => el*(c1*pr.v[k] + c2*(t*pr.v[k] + pr.w[k])));
+}
+function coeffsFor(pr, x) {
+  const [u, w] = pr.basis, det = u[0]*w[1] - u[1]*w[0];
+  return [(x[0]*w[1] - x[1]*w[0])/det, (u[0]*x[1] - u[1]*x[0])/det];
+}
+
+function classify(pr) {
+  const turn = ` Solutions turn ${pr.A[1][0] > 0 ? 'counterclockwise' : 'clockwise'}: at (1, 0) the velocity is (a₁₁, a₂₁), and a₂₁ = ${pr.A[1][0]} is ${pr.A[1][0] > 0 ? 'positive' : 'negative'}.`;
+  const C = {
+    sink:         ['Nodal sink', 'Asymptotically stable', 'Both eigenvalues are negative, so every solution decays to 0, eventually along the eigenvector of the eigenvalue closer to 0.'],
+    source:       ['Nodal source', 'Unstable', 'Both eigenvalues are positive, so every nonzero solution grows away from 0.'],
+    saddle:       ['Saddle point', 'Unstable', 'The eigenvalues have opposite signs: solutions come in along one eigenvector and leave along the other.'],
+    spiralsink:   ['Spiral sink', 'Asymptotically stable', 'The real part α < 0 makes e^(αt) shrink, so solutions spiral in to 0.' + turn],
+    spiralsource: ['Spiral source', 'Unstable', 'The real part α > 0 makes e^(αt) grow, so solutions spiral out.' + turn],
+    center:       ['Center', 'Stable, not asymptotically', 'The real part is 0, so solutions are closed ellipses that neither grow nor decay.' + turn],
+  };
+  if (pr.type === 'zero') {
+    const st = pr.l2 < 0 || pr.l1 < 0;
+    pr.cls = ['Line of equilibria', st ? 'Stable, not asymptotically' : 'Unstable',
+              'Every point on the λ = 0 eigenvector line is an equilibrium; other solutions move along lines parallel to the other eigenvector, ' +
+              (st ? 'toward' : 'away from') + ' that line.'];
+  } else if (pr.type === 'repeated') {
+    pr.cls = [pr.lam < 0 ? 'Degenerate sink' : 'Degenerate source', pr.lam < 0 ? 'Asymptotically stable' : 'Unstable',
+              `The repeated eigenvalue is ${pr.lam < 0 ? 'negative' : 'positive'} and there is only one eigenvector line, so solutions ${pr.lam < 0 ? 'approach 0 tangent to' : 'leave 0 tangent to'} it.`];
+  } else pr.cls = C[pr.type];
+}
+
+// ── Rendering the problem and its solution steps ────────────────────────────
+let PR = null, revealed = 0, STEPS = [];
+
+function statementHTML(pr, ic) {
+  const A = matTex(pr.A.map(r => r.map(num)));
+  return ic
+    ? `<p>Solve the initial value problem</p>${K(`\\mathbf{x}' = ${A}\\,\\mathbf{x}, \\qquad \\mathbf{x}(0) = ${numVec(pr.x0)}.`)}`
+    : `<p>Find the general solution of</p>${K(`\\mathbf{x}' = ${A}\\,\\mathbf{x}.`)}`;
+}
+
+function buildSteps(pr, ic) {
+  const steps = [], A = pr.A, a11 = A[0][0], a12 = A[0][1], a21 = A[1][0], a22 = A[1][1];
+
+  // 1. Characteristic equation
+  const poly = joinTerms([[1, '\\lambda^2'], [-pr.T, '\\lambda'], [pr.D, '']]);
+  steps.push({title:'Characteristic equation', html:
+    K(`\\det(A - \\lambda I) = \\begin{vmatrix} ${joinTerms([[a11, ''], [-1, '\\lambda']])} & ${a12} \\\\ ${a21} & ${joinTerms([[a22, ''], [-1, '\\lambda']])} \\end{vmatrix} = ${poly} = 0`) +
+    `<p class="note">Shortcut: ${K('\\lambda^2 - (\\operatorname{tr}A)\\,\\lambda + \\det A', false)} with
+     ${K(`\\operatorname{tr}A = ${pr.T}`, false)} and ${K(`\\det A = ${pr.D}`, false)}.</p>`});
+
+  // 2. Eigenvalues
+  let eigHTML;
+  if (pr.kind === 'real') {
+    const f = pr.l1 === 0 ? `${lamFactor(pr.l1)}${lamFactor(pr.l2)}` : pr.l2 === 0 ? `${lamFactor(pr.l2)}${lamFactor(pr.l1)}` : `${lamFactor(pr.l1)}${lamFactor(pr.l2)}`;
+    eigHTML = K(`${f} = 0 \\quad\\Rightarrow\\quad \\lambda_1 = ${pr.l1}, \\quad \\lambda_2 = ${pr.l2}`);
+  } else if (pr.kind === 'complex') {
+    const sq = pr.alpha === 0 ? '\\lambda^2' : `${lamFactor(pr.alpha)}^2`;
+    const pm = (pr.alpha === 0 ? '' : pr.alpha) + ` \\pm ${pr.beta === 1 ? '' : pr.beta}i`;
+    eigHTML = K(`${sq} + ${pr.beta*pr.beta} = 0 \\quad\\Rightarrow\\quad \\lambda = ${pm}`) +
+      `<p class="note">Complete the square (or use the quadratic formula). Here ${K(`\\alpha = ${pr.alpha}`, false)} and ${K(`\\beta = ${pr.beta}`, false)}.</p>`;
+  } else {
+    eigHTML = K(`${lamFactor(pr.lam)}^2 = 0 \\quad\\Rightarrow\\quad \\lambda = ${pr.lam} \\ \\text{(repeated)}`);
+  }
+  steps.push({title:'Eigenvalues', html:eigHTML});
+
+  // 3. Eigenvectors
+  const shifted = l => [[a11 - l, a12], [a21, a22 - l]];
+  let evHTML;
+  if (pr.kind === 'real') {
+    const row = (l, v, i) => K(`\\lambda_${i} = ${l}:\\quad ${shiftLabel(l)} = ${numMat(shifted(l))}, \\qquad \\mathbf{v}_${i} = ${numVec(v)}`);
+    evHTML = row(pr.l1, pr.v1, 1) + row(pr.l2, pr.v2, 2) +
+      `<p class="note">Each ${K('\\mathbf{v}', false)} solves ${K('(A - \\lambda I)\\mathbf{v} = \\mathbf{0}', false)}. Any nonzero multiple also works.</p>`;
+  } else if (pr.kind === 'complex') {
+    const al = pr.alpha, be = pr.beta;
+    const Mc = [[joinTerms([[a11 - al, ''], [-be, 'i']]), a12], [a21, joinTerms([[a22 - al, ''], [-be, 'i']])]];
+    const vc = [0, 1].map(k => joinTerms([[pr.a[k], ''], [pr.b[k], 'i']]));
+    evHTML = K(`\\lambda = ${cplxTex(al, be)}:\\quad A - ${al === 0 ? cplxTex(al, be) : `(${cplxTex(al, be)})`}I = ${matTex(Mc)}`) +
+      K(`\\mathbf{v} = ${vecTex(vc)} = \\underbrace{${numVec(pr.a)}}_{\\mathbf{a}} + i\\,\\underbrace{${numVec(pr.b)}}_{\\mathbf{b}}`) +
+      `<p class="note">From the first row: ${K(`(a_{11} - \\lambda)v_1 + a_{12}v_2 = 0`, false)}. Only one eigenvalue of the pair is needed;
+       ${K(`\\bar\\lambda`, false)} gives the conjugate vector. Any nonzero (even complex) multiple of ${K('\\mathbf{v}', false)} also works.</p>`;
+  } else {
+    evHTML = K(`\\lambda = ${pr.lam}:\\quad ${shiftLabel(pr.lam)} = ${numMat(shifted(pr.lam))}, \\qquad \\mathbf{v} = ${numVec(pr.v)}`) +
+      `<p class="note">Only one independent eigenvector, so find a generalized eigenvector ${K('\\mathbf{w}', false)}:</p>` +
+      K(`(${shiftLabel(pr.lam)})\\,\\mathbf{w} = \\mathbf{v} \\quad\\Rightarrow\\quad \\mathbf{w} = ${numVec(pr.w)}`) +
+      `<p class="note">${K('\\mathbf{w} + k\\mathbf{v}', false)} also works for any ${K('k', false)}.</p>`;
+  }
+  steps.push({title:'Eigenvectors', html:evHTML});
+
+  // 4. General solution
+  let gen;
+  if (pr.kind === 'real') {
+    gen = `\\mathbf{x}(t) = c_1 ${expT(pr.l1)}${numVec(pr.v1)} + c_2 ${expT(pr.l2)}${numVec(pr.v2)}`;
+  } else if (pr.kind === 'complex') {
+    const co = `\\cos ${trigArg(pr.beta)}`, si = `\\sin ${trigArg(pr.beta)}`, pre = expT(pr.alpha);
+    const x1 = [0, 1].map(k => joinTerms([[pr.a[k], co], [-pr.b[k], si]]));
+    const x2 = [0, 1].map(k => joinTerms([[pr.b[k], co], [pr.a[k], si]]));
+    gen = `\\mathbf{x}(t) = c_1 ${pre}${vecTex(x1)} + c_2 ${pre}${vecTex(x2)}`;
+  } else {
+    const pre = expT(pr.lam), x2 = [0, 1].map(k => joinTerms([[pr.v[k], 't'], [pr.w[k], '']]));
+    gen = `\\mathbf{x}(t) = c_1 ${pre}${numVec(pr.v)} + c_2 ${pre}${vecTex(x2)}`;
+  }
+  const genNote = pr.kind === 'real' ? `Each ${K('e^{\\lambda t}\\mathbf{v}', false)} is a solution; the general solution combines the two.`
+    : pr.kind === 'complex' ? `The real and imaginary parts of ${K('e^{\\lambda t}\\mathbf{v}', false)}: ${K('e^{\\alpha t}(\\mathbf{a}\\cos\\beta t - \\mathbf{b}\\sin\\beta t)', false)} and ${K('e^{\\alpha t}(\\mathbf{b}\\cos\\beta t + \\mathbf{a}\\sin\\beta t)', false)}.`
+    : `The solutions are ${K('e^{\\lambda t}\\mathbf{v}', false)} and ${K('e^{\\lambda t}(t\\,\\mathbf{v} + \\mathbf{w})', false)}.`;
+  steps.push({title:'General solution', html:K(gen) + `<p class="note">${genNote}</p>`});
+
+  if (ic) {
+    // 5. Constants
+    const [u, w] = pr.basis;
+    const sys = `\\begin{aligned} ${joinTerms([[u[0], 'c_1'], [w[0], 'c_2']])} &= ${pr.x0[0]} \\\\ ${joinTerms([[u[1], 'c_1'], [w[1], 'c_2']])} &= ${pr.x0[1]} \\end{aligned}`;
+    steps.push({title:'Constants from the initial condition', html:
+      `<p>Set ${K('t = 0', false)} in the general solution and match ${K(`\\mathbf{x}(0) = ${numVec(pr.x0)}`, false)}:</p>` +
+      K(`${sys} \\qquad\\Rightarrow\\qquad c_1 = ${pr.c[0]}, \\quad c_2 = ${pr.c[1]}`) +
+      `<p class="note">If your eigenvectors differ from these by a multiple, your constants will differ too; the next step should still match.</p>`});
+
+    // 6. Particular solution, componentwise
+    const compTex = k => {
+      const q = pr.comp[k];
+      if (pr.kind === 'real') return joinTerms([[q.r1, expT(pr.l1)], [q.r2, expT(pr.l2)]]);
+      const pre = pr.kind === 'complex' ? expT(pr.alpha) : expT(pr.lam);
+      const inner = pr.kind === 'complex'
+        ? [[q.C, `\\cos ${trigArg(pr.beta)}`], [q.S, `\\sin ${trigArg(pr.beta)}`]]
+        : [[q.P, ''], [q.Q, 't']];
+      const nzs = inner.filter(([c]) => c !== 0);
+      if (!nzs.length) return '0';
+      if (!pre) return joinTerms(inner);
+      if (nzs.length === 1) return joinTerms([[nzs[0][0], nzs[0][1] + pre]]);
+      return `${pre}\\left(${joinTerms(inner)}\\right)`;
+    };
+    steps.push({title:'Solution of the initial value problem', html:
+      K(`\\begin{aligned} x_1(t) &= ${compTex(0)} \\\\ x_2(t) &= ${compTex(1)} \\end{aligned}`) +
+      `<p class="note">Check: at ${K('t = 0', false)} this gives ${K(`(${pr.x0[0]},\\ ${pr.x0[1]})`, false)}.</p>`});
+  }
+
+  // Final: classification and phase portrait
+  steps.push({title:'Classify the equilibrium', final:true});
+  return steps;
+}
+
+function render() {
+  const ic = document.getElementById('ic-chk').checked;
+  document.getElementById('seed-v').textContent = PR.seed;
+  document.getElementById('prob-title').textContent = `Problem ${PR.seed}`;
+  const lvl = PR.level === 'easy' ? 'Easier' : 'Harder';
+  const sel = document.getElementById('type-sel');
+  const tname = PR.typeSel === 'random' ? 'Surprise me' : sel.options[sel.selectedIndex].parentNode.label + ': ' + sel.options[sel.selectedIndex].text.toLowerCase();
+  document.getElementById('prob-tag').textContent = `${tname} · ${lvl}`;
+  document.getElementById('prob-statement').innerHTML = statementHTML(PR, ic);
+
+  STEPS = buildSteps(PR, ic);
+  const box = document.getElementById('steps');
+  box.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.id = `step-${i}`;
+    if (s.final) {
+      el.className = 'final-step hidden';
+      el.innerHTML = `
+        <div class="plot-box info-box step"><h3>Step ${i + 1} · ${s.title}</h3>
+          <div class="metrics-row cols-3" style="margin:0.4rem 0;">
+            <div class="metric"><div class="metric-label">Eigenvalues</div><div class="metric-value plain" id="m-eig" style="font-size:1rem;"></div></div>
+            <div class="metric"><div class="metric-label">Equilibrium type</div><div class="metric-value plain" id="m-type" style="font-size:1rem;"></div></div>
+            <div class="metric"><div class="metric-label">Stability</div><div class="metric-value" id="m-stab" style="font-size:1rem;"></div></div>
+          </div>
+          <p class="note" id="cls-note"></p>
+          <p class="note" id="check-note"></p>
+        </div>
+        <div class="${ic ? 'two-plots' : ''}">
+          <div class="plot-box"><div id="pp-plot" style="height:400px;"></div></div>
+          ${ic ? '<div class="plot-box"><div id="ts-plot" style="height:400px;"></div></div>' : ''}
+        </div>`;
+    } else {
+      el.className = 'plot-box info-box step hidden';
+      el.innerHTML = `<h3>Step ${i + 1} · ${s.title}</h3>${s.html}`;
+    }
+    box.appendChild(el);
+  });
+  revealed = 0;
+  updateStepBar();
+}
+
+function fillFinal() {
+  const ic = document.getElementById('ic-chk').checked;
+  document.getElementById('m-eig').textContent =
+    PR.kind === 'real' ? `${PR.l1}, ${PR.l2}`
+    : PR.kind === 'complex' ? (PR.alpha === 0 ? '±' : '') + cplxText(PR.alpha, PR.beta, '±')
+    : `${PR.lam}, ${PR.lam}`;
+  document.getElementById('m-type').textContent = PR.cls[0];
+  const st = document.getElementById('m-stab');
+  st.textContent = PR.cls[1];
+  st.style.color = PR.cls[1].startsWith('Asymptotically') ? 'var(--success)' : PR.cls[1].startsWith('Unstable') ? '#f46f7b' : 'var(--gold-light)';
+  document.getElementById('cls-note').textContent = PR.cls[2];
+  const err = verify(PR);
+  document.getElementById('check-note').textContent =
+    `Checked: the formula${ic ? ' for x(t)' : 's'} above agree${ic ? 's' : ''} with a numerical (RK4) solution of x′ = Ax to within ${err < 1e-12 ? '1e-12' : err.toExponential(0)}.`;
+  drawPlots(ic);
+}
+
+// Closed form vs RK4 on x′ = Ax (relative error over 0 ≤ t ≤ 1)
+function verify(pr) {
+  const A = pr.A, f = x => [A[0][0]*x[0] + A[0][1]*x[1], A[1][0]*x[0] + A[1][1]*x[1]];
+  let x = [...pr.x0], err = 0;
+  const n = 2000, h = 1/n;
+  for (let i = 1; i <= n; i++) {
+    const k1 = f(x), k2 = f(x.map((v, j) => v + h/2*k1[j])), k3 = f(x.map((v, j) => v + h/2*k2[j])), k4 = f(x.map((v, j) => v + h*k3[j]));
+    x = x.map((v, j) => v + h/6*(k1[j] + 2*k2[j] + 2*k3[j] + k4[j]));
+    if (i % 100 === 0) {
+      const t = i*h, ex = [compEval(pr, 0, t), compEval(pr, 1, t)], gs = solAt(pr, pr.c[0], pr.c[1], t);
+      const scale = Math.max(1, Math.hypot(...ex));
+      err = Math.max(err, Math.hypot(ex[0] - x[0], ex[1] - x[1])/scale, Math.hypot(ex[0] - gs[0], ex[1] - gs[1])/scale);
+    }
+  }
+  return err;
+}
+
+function trajectory(pr, c1, c2, R) {
+  // Closed-form path for t in [−Tb, Tf], cut off once it leaves a box of size 3R
+  const fwd = [], bwd = [], dt = 0.01, lim = 3*R;
+  for (const [arr, sgn] of [[fwd, 1], [bwd, -1]]) {
+    for (let i = 0; i <= 2000; i++) {
+      const p = solAt(pr, c1, c2, sgn*i*dt);
+      if (!isFinite(p[0]) || !isFinite(p[1]) || Math.abs(p[0]) > lim || Math.abs(p[1]) > lim) break;
+      arr.push(p);
+      if (i > 50 && Math.hypot(...p) < 1e-3*R) break;
+    }
+  }
+  return {fwd, bwd};
+}
+function arrowOn(path, color, dist, size, R) {
+  for (let i = 1; i < path.length; i++)
+    if (Math.hypot(path[i][0] - path[0][0], path[i][1] - path[0][1]) >= dist && Math.abs(path[i][0]) < R && Math.abs(path[i][1]) < R)
+      return {x:[path[i-1][0], path[i][0]], y:[path[i-1][1], path[i][1]], mode:'markers', hoverinfo:'skip', showlegend:false,
+              marker:{symbol:'arrow', angleref:'previous', size:[0, size], color}};
+  return null;
+}
+
+function drawPlots(ic) {
+  const pr = PR, R = Math.max(4, Math.ceil(1.3*Math.max(Math.abs(pr.x0[0]), Math.abs(pr.x0[1]))));
+  const traces = [];
+  // Eigenvector lines (real cases)
+  const eigLine = (v, l, color, name) => {
+    const s = 2*R/Math.hypot(...v);
+    traces.push({x:[-s*v[0], s*v[0]], y:[-s*v[1], s*v[1]], mode:'lines', name, hoverinfo:'skip', line:{color, width:2.5}, opacity:0.85});
+  };
+  if (pr.kind === 'real') {
+    eigLine(pr.v1, pr.l1, '#34d399', pr.l1 === 0 ? 'λ₁ = 0: line of equilibria' : `v₁ line (λ₁ = ${pr.l1})`);
+    eigLine(pr.v2, pr.l2, '#fa8431', pr.l2 === 0 ? 'λ₂ = 0: line of equilibria' : `v₂ line (λ₂ = ${pr.l2})`);
+  } else if (pr.kind === 'repeated') eigLine(pr.v, pr.lam, '#34d399', `v line (λ = ${pr.lam})`);
+
+  // Sample trajectories from points on a circle
+  const sx = [], sy = [];
+  for (let k = 0; k < 12; k++) {
+    const th = (k + 0.5)*Math.PI/6, p0 = [0.8*R*Math.cos(th), 0.8*R*Math.sin(th)];
+    const [c1, c2] = coeffsFor(pr, p0), tr = trajectory(pr, c1, c2, R);
+    const path = [...tr.bwd.slice(1).reverse(), ...tr.fwd];
+    sx.push(...path.map(p => p[0]), null); sy.push(...path.map(p => p[1]), null);
+    const ar = arrowOn(tr.fwd, 'rgba(232,237,248,0.45)', 0.08*R, 9, R);
+    if (ar) traces.push(ar);
+  }
+  traces.push({x:sx, y:sy, mode:'lines', hoverinfo:'skip', showlegend:false, line:{color:'rgba(232,237,248,0.22)', width:1.2}});
+
+  if (ic) {
+    const tr = trajectory(pr, pr.c[0], pr.c[1], R);
+    const path = [...tr.bwd.slice(1).reverse(), ...tr.fwd];
+    traces.push({x:path.map(p => p[0]), y:path.map(p => p[1]), mode:'lines', name:'Your solution', hoverinfo:'skip', line:{color:'#f0a500', width:3}});
+    const ar = arrowOn(tr.fwd, '#f0a500', 0.1*R, 14, R);
+    if (ar) traces.push(ar);
+    traces.push({x:[pr.x0[0]], y:[pr.x0[1]], mode:'markers', name:'x(0)', hoverinfo:'skip',
+                 marker:{color:'#f0a500', size:11, line:{color:'white', width:1.5}}});
+  }
+  traces.push({x:[0], y:[0], mode:'markers', name:'Equilibrium', hoverinfo:'skip', showlegend:false, marker:{color:'#e8edf8', size:9, symbol:'x'}});
+
+  Plotly.react('pp-plot', traces, {
+    ...BASE, showlegend:true, hovermode:false, dragmode:false,
+    title:{text:'Phase portrait', font:{size:13}},
+    legend:{orientation:'h', x:0, y:-0.2, bgcolor:'rgba(0,0,0,0)', font:{size:11}},
+    margin:{l:44, r:16, t:32, b:84},
+    xaxis:{title:'x₁', range:[-R, R], fixedrange:true, ...AX},
+    yaxis:{title:'x₂', range:[-R, R], fixedrange:true, scaleanchor:'x', scaleratio:1, ...AX},
+  }, CFG);
+
+  if (!ic) return;
+  // Time series from the displayed formula; stop once it has clearly grown or a few periods have passed
+  const rates = pr.kind === 'real' ? [pr.l1, pr.l2].filter(l => l !== 0).map(Math.abs) : pr.kind === 'complex' ? [] : [Math.abs(pr.lam)];
+  let Tts = pr.kind === 'complex' ? Math.max(3, 4*Math.PI/pr.beta) : Math.min(8, Math.max(2, 5/Math.min(...rates)));
+  const big = 20*Math.max(1, Math.abs(pr.x0[0]), Math.abs(pr.x0[1]));
+  const ts = [], x1 = [], x2 = [];
+  for (let i = 0; i <= 600; i++) {
+    const t = Tts*i/600, a = compEval(pr, 0, t), b = compEval(pr, 1, t);
+    if (Math.abs(a) > big || Math.abs(b) > big) break;
+    ts.push(t); x1.push(a); x2.push(b);
+  }
+  Plotly.react('ts-plot', [
+    {x:ts, y:x1, mode:'lines', name:'x₁(t)', line:{color:'#4d9fff', width:2.5}},
+    {x:ts, y:x2, mode:'lines', name:'x₂(t)', line:{color:'#f46f7b', width:2.5}},
+  ], {
+    ...BASE, showlegend:true,
+    title:{text:'Components of the solution', font:{size:13}},
+    legend:{x:0.99, xanchor:'right', y:0.99, bgcolor:'rgba(12,26,48,0.8)', bordercolor:'#1A304D', borderwidth:1, font:{size:11}},
+    margin:{l:48, r:16, t:32, b:44},
+    xaxis:{title:'t', range:[0, ts.at(-1)], ...AX}, yaxis:{title:'x', ...AX},
+  }, CFG);
+}
+
+// ── Step reveal ─────────────────────────────────────────────────────────────
+function updateStepBar() {
+  STEPS.forEach((s, i) => document.getElementById(`step-${i}`).classList.toggle('hidden', i >= revealed));
+  document.getElementById('next-btn').disabled = revealed >= STEPS.length;
+  document.getElementById('next-btn').style.opacity = revealed >= STEPS.length ? 0.4 : '';
+  document.getElementById('all-btn').disabled = revealed >= STEPS.length;
+  document.getElementById('hide-btn').disabled = revealed === 0;
+  document.getElementById('step-count').textContent = revealed === 0 ? `${STEPS.length} steps` : `Step ${revealed} of ${STEPS.length}`;
+  if (revealed === STEPS.length) fillFinal();
+}
+function revealNext() {
+  if (revealed >= STEPS.length) return;
+  revealed++; updateStepBar();
+  document.getElementById(`step-${revealed - 1}`).scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function revealAll()  { revealed = STEPS.length; updateStepBar(); }
+function hideAll()    { revealed = 0; updateStepBar(); }
+
+// ── Options, URL, init ──────────────────────────────────────────────────────
+const getLevel = () => document.querySelector('input[name="level"]:checked').value;
+function generate(seed) {
+  const type = document.getElementById('type-sel').value;
+  document.getElementById('type-desc').textContent = TYPE_INFO[type].desc;
+  PR = genProblem(type, getLevel(), seed);
+  const ic = document.getElementById('ic-chk').checked ? 1 : 0;
+  const url = `${location.pathname}?type=${type}&level=${PR.level}&ic=${ic}&p=${seed}`;
+  try { history.replaceState(null, '', url); } catch (e) { /* sandboxed frames */ }
+  render();
+}
+const randomSeed = () => 1000 + Math.floor(Math.random()*9000);
+function newProblem() { generate(randomSeed()); }
+// Changing the type or difficulty gives a new problem; toggling the IC keeps the same matrix
+function onOptions(keepSeed) { generate(keepSeed && PR ? PR.seed : randomSeed()); }
+
+function copyLink() {
+  const btn = document.getElementById('copy-btn'), done = msg => { btn.textContent = msg; setTimeout(() => btn.textContent = 'Copy link', 1500); };
+  try { navigator.clipboard.writeText(location.href).then(() => done('Copied'), () => done('Copy failed')); }
+  catch (e) { done('Copy failed'); }
+}
+
+function toggleExp(head) {
+  const body = head.nextElementSibling, arrowEl = head.querySelector('.expander-arrow');
+  body.classList.toggle('hidden');
+  arrowEl.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+}
+
+window.addEventListener('load', () => {
+  const q = new URLSearchParams(location.search);
+  if (TYPE_INFO[q.get('type')]) document.getElementById('type-sel').value = q.get('type');
+  if (LEVELS[q.get('level')]) document.querySelector(`input[name="level"][value="${q.get('level')}"]`).checked = true;
+  if (q.get('ic') === '0') document.getElementById('ic-chk').checked = false;
+  const p = parseInt(q.get('p'), 10);
+  generate(Number.isFinite(p) && p > 0 ? p : randomSeed());
+});
+</script>
+</body>
+</html>
