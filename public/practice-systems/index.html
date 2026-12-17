@@ -61,9 +61,6 @@
             <option value="spiralsource">Positive real part</option>
             <option value="center">Purely imaginary</option>
           </optgroup>
-          <optgroup label="Repeated">
-            <option value="repeated">Repeated, one eigenvector</option>
-          </optgroup>
           <optgroup label="Mixed">
             <option value="random">Surprise me</option>
           </optgroup>
@@ -133,11 +130,6 @@
             The conjugate $\bar\lambda$ gives nothing new.
           </p>
           <p>
-            <strong>Repeated eigenvalue with one eigenvector.</strong> The second solution is
-            $e^{\lambda t}(t\,\mathbf{v} + \mathbf{w})$, where $(A - \lambda I)\mathbf{w} = \mathbf{v}$.
-            The vector $\mathbf{w}$ is not unique: $\mathbf{w} + k\mathbf{v}$ works for any $k$.
-          </p>
-          <p>
             <strong>How the problems are made.</strong> Each problem is built backward from its answer: pick the
             eigenvalues, pick an integer matrix $P$ with $\det P = \pm 1$ whose columns become the eigenvectors, and set
             $A = PDP^{-1}$. Because $\det P = \pm 1$, $P^{-1}$ and $A$ have integer entries. Every solution shown is
@@ -170,10 +162,9 @@ const TYPE_INFO = {
   spiralsink:   {desc:'λ = α ± βi with α < 0.'},
   spiralsource: {desc:'λ = α ± βi with α > 0.'},
   center:       {desc:'λ = ±βi.'},
-  repeated:     {desc:'λ repeated, with only one independent eigenvector (A is not λI).'},
   random:       {desc:'Any of the types above, chosen at random. Classifying it is part of the problem.'},
 };
-const REAL_TYPES = ['sink', 'source', 'saddle', 'zero', 'spiralsink', 'spiralsource', 'center', 'repeated'];
+const ALL_TYPES = ['sink', 'source', 'saddle', 'zero', 'spiralsink', 'spiralsource', 'center'];
 const LEVELS = {
   easy: {K:2, R:4, aMax:2, bMax:3, Amax:8,  xMax:6,  cMax:2},
   hard: {K:3, R:6, aMax:3, bMax:4, Amax:14, xMax:10, cMax:3},
@@ -239,7 +230,6 @@ function pickEigen(type, rng, L) {
     case 'spiralsink':   return {alpha:-ri(rng, 1, L.aMax), beta:ri(rng, 1, L.bMax)};
     case 'spiralsource': return {alpha: ri(rng, 1, L.aMax), beta:ri(rng, 1, L.bMax)};
     case 'center':       return {alpha:0, beta:ri(rng, 1, L.bMax)};
-    case 'repeated':     return {lam:ri(rng, 1, 3) * (rng() < 0.5 ? -1 : 1)};
   }
   return {l1:Math.min(l1, l2), l2:Math.max(l1, l2)};
 }
@@ -247,9 +237,8 @@ function pickEigen(type, rng, L) {
 function genProblem(typeSel, level, seed) {
   const L = LEVELS[level];
   const rng = mulberry32(hashStr(`${typeSel}|${level}|${seed}`));
-  const type = typeSel === 'random' ? REAL_TYPES[ri(rng, 0, REAL_TYPES.length - 1)] : typeSel;
-  const kind = ['spiralsink', 'spiralsource', 'center'].includes(type) ? 'complex'
-             : type === 'repeated' ? 'repeated' : 'real';
+  const type = typeSel === 'random' ? ALL_TYPES[ri(rng, 0, ALL_TYPES.length - 1)] : typeSel;
+  const kind = ['spiralsink', 'spiralsource', 'center'].includes(type) ? 'complex' : 'real';
 
   let A, P, ev;
   for (let tries = 0; tries < 5000; tries++) {
@@ -259,9 +248,7 @@ function genProblem(typeSel, level, seed) {
     const det = P[0][0]*P[1][1] - P[0][1]*P[1][0];
     if (Math.abs(det) !== 1) continue;
     const Pinv = [[det*P[1][1], -det*P[0][1]], [-det*P[1][0], det*P[0][0]]];
-    const M = kind === 'real'    ? [[ev.l1, 0], [0, ev.l2]]
-            : kind === 'complex' ? [[ev.alpha, ev.beta], [-ev.beta, ev.alpha]]
-            :                      [[ev.lam, 1], [0, ev.lam]];
+    const M = kind === 'real' ? [[ev.l1, 0], [0, ev.l2]] : [[ev.alpha, ev.beta], [-ev.beta, ev.alpha]];
     A = mul(mul(P, M), Pinv);
     const flat = A.flat();
     if (Math.max(...flat.map(Math.abs)) > L.Amax) continue;
@@ -276,7 +263,7 @@ function genProblem(typeSel, level, seed) {
     const v1 = [P[0][0], P[1][0]], v2 = [P[0][1], P[1][1]];
     pr.v1 = v1.map(x => x * leadSign(v1)); pr.v2 = v2.map(x => x * leadSign(v2));
     pr.basis = [pr.v1, pr.v2];
-  } else if (kind === 'complex') {
+  } else {
     pr.alpha = ev.alpha; pr.beta = ev.beta;
     // The eigenvector a student finds from row 1 of (A − λI): v = (a12, λ − a11), reduced
     const a12 = A[0][1], re1 = ev.alpha - A[0][0], im1 = ev.beta;
@@ -284,15 +271,6 @@ function genProblem(typeSel, level, seed) {
     pr.a = [a12/g*s, re1/g*s].map(x => x + 0);   // + 0 turns −0 into 0
     pr.b = [0, im1/g*s];
     pr.basis = [pr.a, pr.b];
-  } else {
-    pr.lam = ev.lam;
-    let v = [P[0][0], P[1][0]], w = [P[0][1], P[1][1]];
-    const s = leadSign(v); v = v.map(x => x*s); w = w.map(x => x*s);
-    // w + k v is also valid; use the smallest one
-    let best = w, size = x => Math.abs(x[0]) + Math.abs(x[1]);
-    for (let k = -6; k <= 6; k++) { const c = [w[0] + k*v[0], w[1] + k*v[1]]; if (size(c) < size(best)) best = c; }
-    pr.v = v; pr.w = best.map(x => x + 0);
-    pr.basis = [pr.v, pr.w];
   }
 
   // Initial condition x(0) = c1 u + c2 w with integer c1, c2 (always drawn, so toggling IC keeps A)
@@ -315,15 +293,13 @@ function componentTerms(pr) {
   const [c1, c2] = pr.c;
   return [0, 1].map(k => {
     if (pr.kind === 'real') return {r1:c1*pr.v1[k], r2:c2*pr.v2[k]};
-    if (pr.kind === 'complex') return {C:c1*pr.a[k] + c2*pr.b[k], S:c2*pr.a[k] - c1*pr.b[k]};
-    return {P:c1*pr.v[k] + c2*pr.w[k], Q:c2*pr.v[k]};
+    return {C:c1*pr.a[k] + c2*pr.b[k], S:c2*pr.a[k] - c1*pr.b[k]};
   });
 }
 function compEval(pr, k, t) {
   const q = pr.comp[k];
   if (pr.kind === 'real') return q.r1*Math.exp(pr.l1*t) + q.r2*Math.exp(pr.l2*t);
-  if (pr.kind === 'complex') return Math.exp(pr.alpha*t)*(q.C*Math.cos(pr.beta*t) + q.S*Math.sin(pr.beta*t));
-  return Math.exp(pr.lam*t)*(q.P + q.Q*t);
+  return Math.exp(pr.alpha*t)*(q.C*Math.cos(pr.beta*t) + q.S*Math.sin(pr.beta*t));
 }
 // Combination of the basic solutions, for any c1, c2 (used for plotting)
 function solAt(pr, c1, c2, t) {
@@ -331,12 +307,8 @@ function solAt(pr, c1, c2, t) {
     const e1 = c1*Math.exp(pr.l1*t), e2 = c2*Math.exp(pr.l2*t);
     return [0, 1].map(k => e1*pr.v1[k] + e2*pr.v2[k]);
   }
-  if (pr.kind === 'complex') {
-    const ea = Math.exp(pr.alpha*t), co = Math.cos(pr.beta*t), si = Math.sin(pr.beta*t);
-    return [0, 1].map(k => ea*(c1*(pr.a[k]*co - pr.b[k]*si) + c2*(pr.b[k]*co + pr.a[k]*si)));
-  }
-  const el = Math.exp(pr.lam*t);
-  return [0, 1].map(k => el*(c1*pr.v[k] + c2*(t*pr.v[k] + pr.w[k])));
+  const ea = Math.exp(pr.alpha*t), co = Math.cos(pr.beta*t), si = Math.sin(pr.beta*t);
+  return [0, 1].map(k => ea*(c1*(pr.a[k]*co - pr.b[k]*si) + c2*(pr.b[k]*co + pr.a[k]*si)));
 }
 function coeffsFor(pr, x) {
   const [u, w] = pr.basis, det = u[0]*w[1] - u[1]*w[0];
@@ -358,9 +330,6 @@ function classify(pr) {
     pr.cls = ['Line of equilibria', st ? 'Stable, not asymptotically' : 'Unstable',
               'Every point on the λ = 0 eigenvector line is an equilibrium; other solutions move along lines parallel to the other eigenvector, ' +
               (st ? 'toward' : 'away from') + ' that line.'];
-  } else if (pr.type === 'repeated') {
-    pr.cls = [pr.lam < 0 ? 'Degenerate sink' : 'Degenerate source', pr.lam < 0 ? 'Asymptotically stable' : 'Unstable',
-              `The repeated eigenvalue is ${pr.lam < 0 ? 'negative' : 'positive'} and there is only one eigenvector line, so solutions ${pr.lam < 0 ? 'approach 0 tangent to' : 'leave 0 tangent to'} it.`];
   } else pr.cls = C[pr.type];
 }
 
@@ -389,13 +358,11 @@ function buildSteps(pr, ic) {
   if (pr.kind === 'real') {
     const f = pr.l1 === 0 ? `${lamFactor(pr.l1)}${lamFactor(pr.l2)}` : pr.l2 === 0 ? `${lamFactor(pr.l2)}${lamFactor(pr.l1)}` : `${lamFactor(pr.l1)}${lamFactor(pr.l2)}`;
     eigHTML = K(`${f} = 0 \\quad\\Rightarrow\\quad \\lambda_1 = ${pr.l1}, \\quad \\lambda_2 = ${pr.l2}`);
-  } else if (pr.kind === 'complex') {
+  } else {
     const sq = pr.alpha === 0 ? '\\lambda^2' : `${lamFactor(pr.alpha)}^2`;
     const pm = (pr.alpha === 0 ? '' : pr.alpha) + ` \\pm ${pr.beta === 1 ? '' : pr.beta}i`;
     eigHTML = K(`${sq} + ${pr.beta*pr.beta} = 0 \\quad\\Rightarrow\\quad \\lambda = ${pm}`) +
       `<p class="note">Complete the square (or use the quadratic formula). Here ${K(`\\alpha = ${pr.alpha}`, false)} and ${K(`\\beta = ${pr.beta}`, false)}.</p>`;
-  } else {
-    eigHTML = K(`${lamFactor(pr.lam)}^2 = 0 \\quad\\Rightarrow\\quad \\lambda = ${pr.lam} \\ \\text{(repeated)}`);
   }
   steps.push({title:'Eigenvalues', html:eigHTML});
 
@@ -406,7 +373,7 @@ function buildSteps(pr, ic) {
     const row = (l, v, i) => K(`\\lambda_${i} = ${l}:\\quad ${shiftLabel(l)} = ${numMat(shifted(l))}, \\qquad \\mathbf{v}_${i} = ${numVec(v)}`);
     evHTML = row(pr.l1, pr.v1, 1) + row(pr.l2, pr.v2, 2) +
       `<p class="note">Each ${K('\\mathbf{v}', false)} solves ${K('(A - \\lambda I)\\mathbf{v} = \\mathbf{0}', false)}. Any nonzero multiple also works.</p>`;
-  } else if (pr.kind === 'complex') {
+  } else {
     const al = pr.alpha, be = pr.beta;
     const Mc = [[joinTerms([[a11 - al, ''], [-be, 'i']]), a12], [a21, joinTerms([[a22 - al, ''], [-be, 'i']])]];
     const vc = [0, 1].map(k => joinTerms([[pr.a[k], ''], [pr.b[k], 'i']]));
@@ -414,11 +381,6 @@ function buildSteps(pr, ic) {
       K(`\\mathbf{v} = ${vecTex(vc)} = \\underbrace{${numVec(pr.a)}}_{\\mathbf{a}} + i\\,\\underbrace{${numVec(pr.b)}}_{\\mathbf{b}}`) +
       `<p class="note">From the first row: ${K(`(a_{11} - \\lambda)v_1 + a_{12}v_2 = 0`, false)}. Only one eigenvalue of the pair is needed;
        ${K(`\\bar\\lambda`, false)} gives the conjugate vector. Any nonzero (even complex) multiple of ${K('\\mathbf{v}', false)} also works.</p>`;
-  } else {
-    evHTML = K(`\\lambda = ${pr.lam}:\\quad ${shiftLabel(pr.lam)} = ${numMat(shifted(pr.lam))}, \\qquad \\mathbf{v} = ${numVec(pr.v)}`) +
-      `<p class="note">Only one independent eigenvector, so find a generalized eigenvector ${K('\\mathbf{w}', false)}:</p>` +
-      K(`(${shiftLabel(pr.lam)})\\,\\mathbf{w} = \\mathbf{v} \\quad\\Rightarrow\\quad \\mathbf{w} = ${numVec(pr.w)}`) +
-      `<p class="note">${K('\\mathbf{w} + k\\mathbf{v}', false)} also works for any ${K('k', false)}.</p>`;
   }
   steps.push({title:'Eigenvectors', html:evHTML});
 
@@ -426,18 +388,14 @@ function buildSteps(pr, ic) {
   let gen;
   if (pr.kind === 'real') {
     gen = `\\mathbf{x}(t) = c_1 ${expT(pr.l1)}${numVec(pr.v1)} + c_2 ${expT(pr.l2)}${numVec(pr.v2)}`;
-  } else if (pr.kind === 'complex') {
+  } else {
     const co = `\\cos ${trigArg(pr.beta)}`, si = `\\sin ${trigArg(pr.beta)}`, pre = expT(pr.alpha);
     const x1 = [0, 1].map(k => joinTerms([[pr.a[k], co], [-pr.b[k], si]]));
     const x2 = [0, 1].map(k => joinTerms([[pr.b[k], co], [pr.a[k], si]]));
     gen = `\\mathbf{x}(t) = c_1 ${pre}${vecTex(x1)} + c_2 ${pre}${vecTex(x2)}`;
-  } else {
-    const pre = expT(pr.lam), x2 = [0, 1].map(k => joinTerms([[pr.v[k], 't'], [pr.w[k], '']]));
-    gen = `\\mathbf{x}(t) = c_1 ${pre}${numVec(pr.v)} + c_2 ${pre}${vecTex(x2)}`;
   }
   const genNote = pr.kind === 'real' ? `Each ${K('e^{\\lambda t}\\mathbf{v}', false)} is a solution; the general solution combines the two.`
-    : pr.kind === 'complex' ? `The real and imaginary parts of ${K('e^{\\lambda t}\\mathbf{v}', false)}: ${K('e^{\\alpha t}(\\mathbf{a}\\cos\\beta t - \\mathbf{b}\\sin\\beta t)', false)} and ${K('e^{\\alpha t}(\\mathbf{b}\\cos\\beta t + \\mathbf{a}\\sin\\beta t)', false)}.`
-    : `The solutions are ${K('e^{\\lambda t}\\mathbf{v}', false)} and ${K('e^{\\lambda t}(t\\,\\mathbf{v} + \\mathbf{w})', false)}.`;
+    : `The real and imaginary parts of ${K('e^{\\lambda t}\\mathbf{v}', false)}: ${K('e^{\\alpha t}(\\mathbf{a}\\cos\\beta t - \\mathbf{b}\\sin\\beta t)', false)} and ${K('e^{\\alpha t}(\\mathbf{b}\\cos\\beta t + \\mathbf{a}\\sin\\beta t)', false)}.`;
   steps.push({title:'General solution', html:K(gen) + `<p class="note">${genNote}</p>`});
 
   if (ic) {
@@ -453,14 +411,11 @@ function buildSteps(pr, ic) {
     const compTex = k => {
       const q = pr.comp[k];
       if (pr.kind === 'real') return joinTerms([[q.r1, expT(pr.l1)], [q.r2, expT(pr.l2)]]);
-      const pre = pr.kind === 'complex' ? expT(pr.alpha) : expT(pr.lam);
-      const inner = pr.kind === 'complex'
-        ? [[q.C, `\\cos ${trigArg(pr.beta)}`], [q.S, `\\sin ${trigArg(pr.beta)}`]]
-        : [[q.P, ''], [q.Q, 't']];
+      const pre = expT(pr.alpha), inner = [[q.C, `\\cos ${trigArg(pr.beta)}`], [q.S, `\\sin ${trigArg(pr.beta)}`]];
       const nzs = inner.filter(([c]) => c !== 0);
       if (!nzs.length) return '0';
       if (!pre) return joinTerms(inner);
-      if (nzs.length === 1) return joinTerms([[nzs[0][0], nzs[0][1] + pre]]);
+      if (nzs.length === 1) return joinTerms([[nzs[0][0], pre + nzs[0][1]]]);
       return `${pre}\\left(${joinTerms(inner)}\\right)`;
     };
     steps.push({title:'Solution of the initial value problem', html:
@@ -518,9 +473,7 @@ function render() {
 function fillFinal() {
   const ic = document.getElementById('ic-chk').checked;
   document.getElementById('m-eig').textContent =
-    PR.kind === 'real' ? `${PR.l1}, ${PR.l2}`
-    : PR.kind === 'complex' ? (PR.alpha === 0 ? '±' : '') + cplxText(PR.alpha, PR.beta, '±')
-    : `${PR.lam}, ${PR.lam}`;
+    PR.kind === 'real' ? `${PR.l1}, ${PR.l2}` : (PR.alpha === 0 ? '±' : '') + cplxText(PR.alpha, PR.beta, '±');
   document.getElementById('m-type').textContent = PR.cls[0];
   const st = document.getElementById('m-stab');
   st.textContent = PR.cls[1];
@@ -581,7 +534,7 @@ function drawPlots(ic) {
   if (pr.kind === 'real') {
     eigLine(pr.v1, pr.l1, '#34d399', pr.l1 === 0 ? 'λ₁ = 0: line of equilibria' : `v₁ line (λ₁ = ${pr.l1})`);
     eigLine(pr.v2, pr.l2, '#fa8431', pr.l2 === 0 ? 'λ₂ = 0: line of equilibria' : `v₂ line (λ₂ = ${pr.l2})`);
-  } else if (pr.kind === 'repeated') eigLine(pr.v, pr.lam, '#34d399', `v line (λ = ${pr.lam})`);
+  }
 
   // Sample trajectories from points on a circle
   const sx = [], sy = [];
@@ -617,8 +570,8 @@ function drawPlots(ic) {
 
   if (!ic) return;
   // Time series from the displayed formula; stop once it has clearly grown or a few periods have passed
-  const rates = pr.kind === 'real' ? [pr.l1, pr.l2].filter(l => l !== 0).map(Math.abs) : pr.kind === 'complex' ? [] : [Math.abs(pr.lam)];
-  let Tts = pr.kind === 'complex' ? Math.max(3, 4*Math.PI/pr.beta) : Math.min(8, Math.max(2, 5/Math.min(...rates)));
+  const Tts = pr.kind === 'complex' ? Math.max(3, 4*Math.PI/pr.beta)
+            : Math.min(8, Math.max(2, 5/Math.min(...[pr.l1, pr.l2].filter(l => l !== 0).map(Math.abs))));
   const big = 20*Math.max(1, Math.abs(pr.x0[0]), Math.abs(pr.x0[1]));
   const ts = [], x1 = [], x2 = [];
   for (let i = 0; i <= 600; i++) {
